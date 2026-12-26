@@ -1,47 +1,21 @@
 // The game itself: menus, matches, online rooms, rewards and drawing each frame.
 import*as E from'./engine.js';
-import{MODES,WHO,ARENA,STR,RAR,NEED,COST,PUCK,BOARDS,BOTS,AV,WEEK,WHEEL,BADGES,TRAILS,TIER,SEASON,TAGS}from'./data.js';
+import{MODES,WHO,ARENA,STR,NEED,COST,PUCK,BOARDS,BOTS,WEEK,WHEEL,TRAILS,SEASON,TAGS}from'./data.js';
 import{avatar,cache,puckImg,strImg,FR,MG,TOT,boardImg,backdrop as paintCloth,arenaArt}from'./art.js';
 import{S,save,onSave,saveMatch,readMatch,backup,restore}from'./store.js';
-import{newLog,logShot,cell,eloGain,league,LEAGUES,pct,pick as pickHist,totals}from'./stats.js';
+import{newLog,logShot,cell,eloGain,pct,pick as pickHist}from'./stats.js';
 import{slim,applySlim,cleanStart,cleanCard,cleanShot,cleanResult,cleanCode,newCode,PHRASES}from'./proto.js';
 import{hostRoom,joinRoom,findMatch,why}from'./net.js';
 import{statsHtml,statsPaint,F}from'./statsview.js';
 import{PUZ}from'./puzzles.js';
-import{TURN_SECONDS,REJOIN_SECONDS,ONLINE_PRIZE,VERSION}from'./config.js';
-const{B,C,R,SR,PR,BY,X0,X1,DT,POCK,disc,rad,toW,fromW,dirW,step,newMatch,resolve,passTurn,points,clearAt,nearestFree,think,vmax,putBack,winChance}=E;
+import{esc,fmt,rnd,one,day,week,need,sdef,stats,season,tierOf,addXp,giveCard,roll,badges,card,cupFee,cupPrize,starHtml,cardHtml,coinHtml,trailSvg}from'./progress.js';
+import{snd}from'./sound.js';
+import{pageHtml,paint,wheel}from'./pages.js';
+import{TURN_SECONDS,REJOIN_SECONDS,ONLINE_PRIZE}from'./config.js';
+const{B,C,R,SR,PR,BY,X0,X1,DT,POCK,disc,rad,toW,fromW,dirW,step,newMatch,resolve,passTurn,points,clearAt,nearestFree,think,vmax,winChance}=E;
 
-const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const fmt=n=>Math.round(n).toLocaleString('en-GB'),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),one=a=>a[rnd(0,a.length-1)];
+const $=i=>document.getElementById(i);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,r4=v=>Math.round(v*1e4)/1e4;
-
-/* ---------- Progress ---------- */
-const day=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-const week=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);const k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();if(S.week.k!==k)S.week={k,pots:0,wins:0,queens:0,got:[]};return S.week};
-const need=l=>150+l*90,sdef=id=>STR.find(s=>s.id===id)||STR[0],slv=id=>S.own[id]?.l||0;
-const stats=id=>{const s=sdef(id),l=slv(id);return{f:s.f+l*.6,a:s.a+l*.6,t:s.t+l*.6}};
-const month=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)};
-function season(){const k=month();if(S.season.k!==k)S.season={k,xp:0,got:0};return S.season}
-const tierOf=()=>Math.min(SEASON.length,Math.floor(season().xp/TIER));
-function addXp(n){season().xp+=n;S.xp+=n;let up=0;while(S.xp>=need(S.lvl)){S.xp-=need(S.lvl);S.lvl++;S.coins+=200;up++}return up}
-function giveCard(r){const s=one(STR.filter(s=>s.r===r)),n=r>1?1:rnd(1,3),o=S.own[s.id];if(o){o.c+=n;return{s,n,fresh:false}}S.own[s.id]={l:0,c:n-1};return{s,n,fresh:true}}
-const roll=b=>{const x=Math.random()*100;return x<3+b*3?3:x<14+b*6?2:x<45+b*8?1:0};
-function badges(){const got=BADGES.filter(b=>!S.badges.includes(b[0])&&b[3](S));for(const b of got){S.badges.push(b[0]);S.coins+=200}return got}
-const card=()=>{const t=totals(S.hist);return{name:S.name||'You',av:S.av,st:S.st,tr:S.trail,rt:S.rt,pl:S.stat.played,w:S.stat.won,acc:pct(t.hit,t.sh),best:t.best}};
-
-/* ---------- Sound ---------- */
-let AC=null,last=0;
-function tone(f,d,v,type='sine',at=0,to=f){if(!AC||S.mute||!S.vol)return;v*=S.vol/80;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
-function snd(k,v=1){if(!AC||S.mute)return;const n=AC.currentTime;
- if(k==='hit'){if(n-last<.012)return;last=n;const a=Math.min(.3,v/5000+.02);tone(2300+Math.random()*500,.045,a,'triangle');tone(950,.03,a*.8,'square')}
- else if(k==='wall')tone(210,.09,Math.min(.35,v/4500),'triangle',0,120);
- else if(k==='pot'){tone(320,.16,.3,'triangle',0,95);tone(140,.22,.25,'sine',.07,70)}
- else if(k==='good')[660,880].forEach((f,i)=>tone(f,.16,.12,'triangle',i*.08));
- else if(k==='bad')tone(240,.35,.14,'sawtooth',0,110);
- else if(k==='win')[523,659,784,1047,1319].forEach((f,i)=>tone(f,.3,.14,'triangle',i*.11));
- else if(k==='turn')tone(740,.12,.12,'triangle');
- else if(k==='tick')tone(1200,.03,.08,'square')}
-addEventListener('pointerdown',()=>{if(!AC)try{AC=new AudioContext()}catch{}AC?.resume?.()},true);
 
 /* ---------- Match state ---------- */
 let G=null,tab='play',view=0,vt=0,gen=null,plan=null,pt=0,acc=0,fx=[],falls=[],timer=0,tmax=0,wait=0,hist=[],px=0,lastT=performance.now(),me=-1,RP=null,shot=null,lastShot=null,hintGen=null,t0=0,RA=null,aimAt=0,streak=[],rings=[],shake=0,pulses=[];
@@ -181,14 +155,12 @@ function goldEnd(){
  const g=G.bodies.find(b=>b.k==='g');let m=1e4;if(g)for(const p of POCK)m=Math.min(m,Math.hypot(g.x-p[0],g.y-p[1]));
  const won=!g&&!G.foul?1000:!g?300:m<130?300:m<240?150:75;S.coins+=won;S.day.gold=day();if(won===1000)S.stat.gold++;const nb=badges();save();snd(won>=300?'win':'good');G.phase='done';hud();
  dialog(`<h2>${won===1000?'Gold!':'Golden shot over'}</h2>${loot([`<span class="coin"></span>${big('+'+fmt(won),'coins')}`])}${badgeLine(nb)}<p>Your next golden shot arrives tomorrow.</p><button class="go" data-do="goto" data-a="rewards">Collect</button>`)}
-const starHtml=n=>`<span class="stars" role="img" aria-label="${n} of 3 stars">${[1,2,3].map(i=>i<=n?'★':'<s>★</s>').join('')}</span>`;
 function trickEnd(ok){
  const i=G.puz,n=ok?Math.max(1,3-Math.max(0,G.used-G.par)):0,old=S.trick[i]||0,pay=Math.max(0,n-old)*40;if(n>old)S.trick[i]=n;S.coins+=pay;const nb=badges();save();snd(ok?'win':'bad');
  dialog(`<h2>${ok?'Solved!':G.teams[0].got.includes('b')?'A dark puck went in':'Out of shots'}</h2>${ok?`<p style="font-size:30px;line-height:1">${starHtml(n)}</p><p>${G.used} shot${G.used>1?'s':''}. Three stars needs ${G.par}.${pay?` You earn ${pay} coins.`:''}</p>`:`<p>${esc(PUZ[i].n)} can be done in ${G.par} shot${G.par>1?'s':''}.</p>`}${badgeLine(nb)}
  ${ok&&PUZ[i+1]?`<button class="go" data-do="trick" data-a="${i+1}">Next trick shot</button>`:''}<button class="${ok&&PUZ[i+1]?'alt':'go'}" data-do="trick" data-a="${i}">Try again</button><button class="alt" data-do="goto" data-a="challenges">All trick shots</button>`)}
 
 /* ---------- Cups: eight players, three rounds ---------- */
-const cupFee=a=>ARENA[a].fee*2,cupPrize=a=>ARENA[a].fee*12;
 function newCup(a){if(S.coins<cupFee(a)||S.lvl<ARENA[a].lv)return;S.coins-=cupFee(a);const b=[...BOTS].sort(()=>Math.random()-.5),l=ARENA[a].ai;
  S.cup={a,m:S.menu.mode,r:0,out:false,p:[{n:S.name||'You',av:S.av,ai:0},...b.slice(0,7).map((x,i)=>({n:x[0],av:x[1],ai:Math.min(3,Math.max(0,l+(i%3===2?1:i%3===1?0:-1)))}))],res:[[0,1,2,3,4,5,6,7],[],[],[]]};save();show('challenges')}
 function cupResult(won){const c=S.cup;if(!c)return'';
@@ -343,64 +315,11 @@ function menu(){
  $('start').disabled=!P&&!L&&S.coins<A.fee&&M.arena>0}
 
 /* ---------- Other pages ---------- */
-function paint(){document.querySelectorAll('canvas[data-st],canvas[data-pk],canvas[data-bd],canvas[data-pz]').forEach(c=>{const d=Math.min(devicePixelRatio||1,2),z=+c.dataset.z||110;c.width=c.height=z*d;c.style.width=c.style.height=z+'px';const g=c.getContext('2d');g.scale(d,d);
- const dr=(im,x,y,r)=>{g.beginPath();g.arc(x+r*.12,y+r*.16,r,0,7);g.fillStyle='#0006';g.fill();g.drawImage(im,x-r-1,y-r-1,r*2+2,r*2+2)};
- if(c.dataset.st)dr(strImg(sdef(c.dataset.st),z*d*.42),z/2,z/2,z*.42);
- if(c.dataset.pk){const P=PUCK.find(p=>p.id===c.dataset.pk),r=z*.23;dr(puckImg(P.w,r*d),z*.27,z*.36,r);dr(puckImg(P.b,r*d),z*.73,z*.36,r);dr(puckImg(P.q,r*d),z*.5,z*.74,r)}
- if(c.dataset.bd)g.drawImage(boardImg(c.dataset.bd,Math.round(z*d)),0,0,z,z);
- if(c.dataset.pz){g.drawImage(boardImg(S.board,200),0,0,z,z);const k=z/TOT,P=PUCK.find(p=>p.id===S.puck);for(const[q,x,y]of PUZ[c.dataset.pz].b)dr(puckImg(P[q],8*d),(x+MG+FR)*k,(y+MG+FR)*k,R*k*1.25)}})}
-const cardHtml=(c)=>`<canvas data-st="${c.s.id}" data-z="76"></canvas><b>${c.s.n}</b><br><span class="mini">${c.fresh?'New striker!':'+'+c.n+' card'+(c.n>1?'s':'')}</span>`;
-const coinHtml=n=>`<span class="coin" style="width:52px;height:52px;margin:12px"></span><br><b>+${fmt(n)}</b><br><span class="mini">coins</span>`;
-function onlinePage(){
- const mode=N?.mode||S.menu.om,lg=league(S.rt),pickM=(act,dis)=>`<div class="pick">${MODES.map(m=>`<button data-do="${act}" data-a="${m[0]}" aria-pressed="${mode===m[0]}" ${dis?'disabled':''}>${m[1]}<small>${m[2]}</small></button>`).join('')}</div>`;
- const privacy='<p class="mini" style="margin-top:4px">Online matches link your computers directly, so another player\'s computer can see your internet address. Chat is set phrases only.</p>';
- if(busy)return`<div class="head"><h2>Online</h2></div><div class="card" style="padding:26px"><div class="look"><i></i><h3>${esc(busy)}…</h3></div></div>`;
- if(seek||(N?.quick&&N.state==='lobby'))return`<div class="head"><h2>Online</h2></div><div class="card" style="padding:26px"><div class="look"><i></i><div><h3>${N?'Found someone. Setting up the board…':'Looking for a player'}</h3><span class="mini">${MODES.find(m=>m[0]===mode)[1]}, ranked. You will hear a sound when it starts. If it is quiet, invite a friend instead.</span></div></div><button class="alt" data-do="stop">Stop looking</button></div>`;
- if(N){const url=location.href.split('#')[0]+'#join-'+N.code;
-  return`<div class="head"><h2>${N.host?'Your room':'In the room'}</h2><p>${N.host?'Send the link or the code to your friends. Start when everyone is here.':'Waiting for the host to start the match.'}</p></div><div class="duo"><div class="card"><h3>Room code</h3><div class="code">${N.code}</div>${N.host?`<button class="go" data-do="copy" data-a="${esc(url)}">Copy invite link</button><h3 style="margin-top:6px">Game</h3>${pickM('rmode')}<div class="pick" style="--n:2">${[[2,'1 v 1','Two players'],[4,'2 v 2','Computers fill empty seats']].map(([v,a,b])=>`<button data-do="rsize" data-a="${v}" aria-pressed="${N.size===v}" ${N.players.length>v?'disabled':''}>${a}<small>${b}</small></button>`).join('')}</div>`:`<p>${MODES.find(m=>m[0]===mode)[1]}, ${N.size===4?'2 v 2':'1 v 1'}</p>`}</div>
-  <div class="card"><h3>Players</h3><div class="seatrow">${Array.from({length:N.size},(_,i)=>{const p=N.players[i];return p?`<div>${avatar(p.av)}<span><b>${esc(p.name)}${p.me?' (you)':''}</b><small>${i===0?'Host, r':'R'}ated ${p.rt}, ${p.w} won of ${p.pl}</small></span></div>`:`<div><span class="mini">${N.size===4&&N.players.length>1?'Empty: the computer will play':'Waiting for a player…'}</span></div>`}).join('')}</div>${N.host?`${N.size===4&&N.players.length>1?`<button class="alt" data-do="mix">Swap teams</button><span class="mini">${mixText()}</span>`:''}<button class="go" data-do="hoststart" ${N.players.length<2?'disabled':''}>${N.players.length<2?'Waiting for a friend':'Start match'}</button>`:''}<button class="alt" data-do="leaveroom">Leave room</button></div></div>${privacy}`}
- return`<div class="head"><h2>Online</h2><p>Everyone's striker is equally strong online, so only your aim counts.</p></div><div class="duo">
- <div class="card"><div class="row"><h3>Ranked match</h3><span><b>${S.rt}</b> <span class="mini">${lg.n} league</span></span></div><p>You are matched with the next player looking. Winning raises your rating and pays ${ONLINE_PRIZE} coins and a chest.</p>${pickM('om')}<button class="go" data-do="quick">Find a match</button></div>
- <div class="card"><h3>Play with friends</h3><p>Open a private room for 2 to 4 players and share the code.</p><button class="go" data-do="open">Open a room</button><h3 style="margin-top:8px"><label for="code">Have a code?</label></h3><div class="join"><input type="text" id="code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE"><button class="alt" data-do="join">Join</button></div></div></div><div class="card"><div class="row"><h3>League ladder</h3><span class="mini">${lg.to?`${lg.to-S.rt} points to ${LEAGUES[lg.i+1][1]}`:'You are in the top league'}</span></div><div class="ladder">${LEAGUES.map(([v,n],i)=>`<div class="${i<lg.i?'past':i===lg.i?'now':''}"><i><u style="width:${i<lg.i?100:i===lg.i&&lg.to?Math.max(6,pct(S.rt-lg.from,lg.to-lg.from)):i===lg.i?100:0}%"></u></i><b>${n}</b><span class="mini">${v?'From '+v:'Up to 950'}</span></div>`).join('')}</div></div>${privacy}`}
-function mixText(){const g=N.players.slice(1),P=N.players.length;for(let k=0;k<N.mix%Math.max(1,g.length+(P<4?1:0));k++)g.unshift(g.pop());return P===2&&N.mix%2?`You and ${g[0].name} play against each other.`:`Your partner is ${g[0].name}.`}
-function challengePage(){
- const done=Object.values(S.trick).filter(Boolean).length,c=S.cup,a=S.menu.arena,over=c&&(c.out||c.r>=3),foe=c&&!over?(()=>{const r=c.res[c.r],i=r.indexOf(0);return c.p[r[i^1]]})():null;
- const br=c?`<div class="scroll"><div class="brk">${['Quarter-finals','Semi-finals','Final','Winner'].map((n,r)=>`<div><h4>${n}</h4>${Array.from({length:[8,4,2,1][r]},(_,i)=>{const q=c.res[r][i];if(q==null)return'<p></p>';const lost=c.res[r+1]?.length&&!c.res[r+1].includes(q);return`<p class="${q===0?'me':''}${lost?' gone':''}">${avatar(c.p[q].av)}${esc(c.p[q].n)}</p>`}).join('')}</div>`).join('')}</div></div>`:'';
- return`<div class="head"><h2>Challenges</h2><p>Win a knockout cup, or solve trick shots at your own pace.</p></div>
- <div class="card" style="margin-bottom:14px"><div class="row"><h3>${c?ARENA[c.a].n+' cup':'Knockout cup'}</h3><span class="mini">${c?MODES.find(m=>m[0]===c.m)[1]:''}</span></div>${br}
- ${foe?`<div class="row"><span>${['Quarter-final','Semi-final','Final'][c.r]} against <b>${esc(foe.n)}</b>, ${ARENA[foe.ai].tag.toLowerCase()} player</span><button class="go" data-do="cupplay">Play the match</button></div>`:`<p>${c?(c.out?'You were knocked out. ':'You are the champion! '):'Eight players, three rounds. '}Enter a new cup in any arena you have reached. The game is the one chosen on the Play page: ${MODES.find(m=>m[0]===S.menu.mode)[1]}.</p><div class="pick" style="--n:4">${ARENA.map((x,i)=>`<button data-do="cup" data-a="${i}" ${S.lvl<x.lv||S.coins<cupFee(i)?'disabled':''}>${x.n}<small>${S.lvl<x.lv?'Level '+x.lv:`Enter for ${fmt(cupFee(i))}<br>Win ${fmt(cupPrize(i))}`}</small></button>`).join('')}</div>`}</div>
- <div class="card" style="margin-bottom:12px"><div class="row"><div><h3>Rush</h3><span class="mini">Ninety seconds, any puck, chains up to x5. Best: ${fmt(S.stat.rush)}</span></div><button class="go" data-do="rush">Start a run</button></div></div>
- <div class="card"><div class="row"><h3>Trick shots</h3><span class="mini">${done} of ${PUZ.length} solved, 40 coins a star</span></div><div class="tricks">${PUZ.map((z,i)=>{const open=i<done+3||S.trick[i];return`<button data-do="trick" data-a="${i}" ${open?'':'disabled'}><canvas data-pz="${i}" data-z="96"></canvas>${z.n}<br>${starHtml(S.trick[i]||0)}</button>`}).join('')}</div></div>`}
-const trailSvg=t=>`<svg class="trail" viewBox="0 0 78 44" aria-hidden="true">${t.c.length?t.c.map((c,i)=>`<path d="M${4+i*5} ${32-i*3}Q36 ${34-i*5} 60 ${18+i}" stroke="${c}" stroke-width="${9-i*2.5}" stroke-linecap="round" fill="none" opacity="${.45+i*.2}"/>`).join(''):''}<circle cx="62" cy="17" r="11" fill="#f5f6f8"/><circle cx="62" cy="17" r="5" fill="none" stroke="#d93416" stroke-width="2.500"/></svg>`;
-function seasonPage(){const s=season(),t=tierOf(),d=new Date(),end=new Date(d.getFullYear(),d.getMonth()+1,1),days=Math.ceil((end-d)/864e5),full=t>=SEASON.length;
- return`<div class="card pageband"><div><span class="mini">Tier</span><div class="big">${t}</div></div><div style="display:grid;gap:10px"><h2>${d.toLocaleDateString('en-GB',{month:'long'})} season</h2><span class="bar" style="height:10px"><i style="width:${full?100:s.xp%TIER/TIER*100}%"></i></span><span class="mini">${full?'Every tier reached':`${TIER-s.xp%TIER} experience to tier ${t+1}`}. New season in ${days} day${days>1?'s':''}.</span></div><button class="go" data-do="collect" ${t>s.got?'':'disabled'}>${t>s.got?`Collect ${t-s.got} reward${t-s.got>1?'s':''}`:'Nothing to collect'}</button></div>
- <div class="card"><div class="row"><h3>Rewards</h3><span class="mini">Free for everyone. Every match, Rush run and style shot earns experience.</span></div><div class="track">${SEASON.map((q,i)=>`<div class="${i<s.got?'got':i<t?'open':i===t?'next':''}"><span>Tier ${i+1}</span>${q.b?`<canvas data-bd="${q.b}" data-z="60"></canvas><b>${BOARDS.find(b=>b.id===q.b).n}</b>`:q.t?`${trailSvg(TRAILS.find(x=>x.id===q.t))}<b>${TRAILS.find(x=>x.id===q.t).n}</b>`:q.c!=null?`<svg class="trail" viewBox="0 0 78 44" aria-hidden="true"><rect x="26" y="2" width="28" height="40" rx="6" fill="${['#5d6673','#2f86d8','#8a5be0','#e0a52a'][q.c]}"/><circle cx="40" cy="22" r="8" fill="none" stroke="#fff" stroke-width="3"/></svg><b>${RAR[q.c]} card</b>`:`<span class="coin" style="width:34px;height:34px;margin:5px"></span><b>${fmt(q.n)}</b>`}<span>${i<s.got?'Collected':i<t?'Ready':''}</span></div>`).join('')}</div></div>`}
 function show(t,keep){
  tab=t;ui();if(t==='play'){menu();return}
- const p=$('page'),w=week(),d=day(),y=p.scrollTop,code=$('code')?.value;
- if(t==='online')p.innerHTML=onlinePage();
- if(t==='season')p.innerHTML=seasonPage();
- if(t==='challenges')p.innerHTML=challengePage();
- if(t==='stats')p.innerHTML=statsHtml(S);
- if(t==='strikers')p.innerHTML=`<div class="head"><h2>Strikers</h2><p>Force hits harder, aim shows a longer guide line, time gives you longer to shoot. Cards come from chests and rewards. Online, every striker plays the same.</p></div><div class="grid">${STR.map(s=>{const o=S.own[s.id],q=stats(s.id),l=o?.l||0,max=l>=4;
-  return`<div class="card${S.st===s.id?' on':''}${o?'':' lock'}"><canvas data-st="${s.id}" data-z="120"></canvas><div class="row"><h3>${s.n}</h3><span class="mini">${RAR[s.r]}${o?', level '+(l+1):''}</span></div>${[['Force',q.f],['Aim',q.a],['Time',q.t]].map(([n,v])=>`<div class="stat">${n}<span class="bar"><i style="width:${v*10}%"></i></span><b>${Math.round(v*10)}</b></div>`).join('')}
-  ${o?`<div class="row"><button class="${S.st===s.id?'alt':'go'}" data-do="equip" data-a="${s.id}" ${S.st===s.id?'disabled':''}>${S.st===s.id?'In use':'Use'}</button>${max?'<span class="mini">Fully upgraded</span>':`<button class="alt" data-do="up" data-a="${s.id}" ${o.c<NEED[l]||S.coins<COST[l]?'disabled':''}>Upgrade, ${fmt(COST[l])}</button>`}</div>${max?'':`<span class="mini">${o.c} of ${NEED[l]} cards for the next level</span>`}`:'<span class="mini">Not found yet. Win a match to open a chest.</span>'}</div>`}).join('')}</div>`;
- if(t==='shop'){const item=(x,ty,own,use)=>`<div class="card${use?' on':''}">${ty==='tr'?`<div style="display:grid;place-items:center;height:110px;zoom:1.5">${trailSvg(x)}</div>`:`<canvas data-${ty}="${x.id}" data-z="${ty==='bd'?170:130}"></canvas>`}<h3>${x.n}</h3>${own?`<button class="${use?'alt':'go'}" data-do="use" data-t="${ty}" data-a="${x.id}" ${use?'disabled':''}>${use?'In use':'Use'}</button>`:`<button class="alt" data-do="buy" data-t="${ty}" data-a="${x.id}" ${S.coins<x.$?'disabled':''}>Buy for ${fmt(x.$)}</button>`}</div>`;
-  p.innerHTML=`<div class="head"><h2>Shop</h2><p>Everything is bought with coins you win. There is no real money in this game.</p></div><h3 style="margin-bottom:10px">Boards</h3><div class="grid">${BOARDS.map(x=>item(x,'bd',S.bd.includes(x.id),S.board===x.id)).join('')}</div><h3 style="margin-bottom:10px">Pucks</h3><div class="grid">${PUCK.map(x=>item(x,'pk',S.pk.includes(x.id),S.puck===x.id)).join('')}</div><h3 style="margin-bottom:10px">Striker trails</h3><div class="grid">${TRAILS.map(x=>item(x,'tr',S.tr.includes(x.id),S.trail===x.id)).join('')}</div>`}
- if(t==='rewards'){
-  const box=i=>`<button data-do="box" data-a="${i}" aria-label="Box ${i+1}" ${S.day.box===d?'disabled':''}><svg viewBox="0 0 100 100"><ellipse cx="54" cy="90" rx="42" ry="7" fill="#0006"/><rect x="12" y="44" width="76" height="44" rx="6" fill="${['#c8323c','#1b8a96','#7d3d98'][i]}"/><path d="M62 44h26v44H62z" fill="#0002"/><rect x="7" y="28" width="86" height="19" rx="5" fill="${['#e04c50','#2aa8b2','#9854b4'][i]}"/><path d="M44 28h12v60H44z" fill="#ffb322"/><path d="M50 28C30 26 26 8 38 8c8 0 12 12 12 20zm0 0c20-2 24-20 12-20-8 0-12 12-12 20z" fill="#ffd050"/></svg></button>`;
-  p.innerHTML=`<div class="head"><h2>Rewards</h2><p>Three free prizes every day, and three goals every week.</p></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))">
-  <div class="card"><h3>Prize wheel</h3><div id="wheelbox"><canvas id="wheel" width="540" height="540"></canvas></div><button class="go" data-do="spin" id="spin" ${S.day.spin===d?'disabled':''}>${S.day.spin===d?'Back tomorrow':'Spin for free'}</button></div>
-  <div class="card"><h3>Lucky box</h3><p>${S.day.box===d?'Opened today. New boxes tomorrow.':'Pick one of the three.'}</p><div class="boxes">${[0,1,2].map(box).join('')}</div><h3 style="margin-top:14px">Golden shot</h3><p>One shot, one gold puck. Pot it for 1,000 coins, and near misses pay too.</p><button class="go" data-do="gold" ${S.day.gold===d?'disabled':''}>${S.day.gold===d?'Back tomorrow':'Take the shot'}</button></div>
-  <div class="card"><h3>This week</h3>${WEEK.map(q=>{const v=Math.min(w[q[0]],q[2]),got=w.got.includes(q[0]);return`<div style="display:grid;gap:6px;padding:6px 0"><div class="row"><span>${q[1]}</span><b>${v} / ${q[2]}</b></div><span class="bar"><i style="width:${v/q[2]*100}%"></i></span><button class="${v>=q[2]&&!got?'go':'alt'}" data-do="week" data-a="${q[0]}" ${v<q[2]||got?'disabled':''}>${got?'Collected':'Collect '+q[3]+' coins'}</button></div>`}).join('')}<span class="mini">Goals count in matches against the computer and reset on Monday.</span></div></div>`;wheel()}
- if(t==='profile')p.innerHTML=`<div class="head"><h2>Profile and settings</h2></div><div class="duo"><div class="card"><label for="myname"><h3>Name</h3></label><input type="text" id="myname" maxlength="14" value="${esc(S.name)}"><span class="mini">Other players see this online, so use a nickname.</span><h3>Character</h3><div class="avs">${AV.map((_,i)=>`<button data-do="av" data-a="${i}" aria-label="Character ${i+1}" aria-pressed="${S.av===i}">${avatar(i)}</button>`).join('')}</div></div>
-  <div class="card"><h3>Settings</h3><div class="set"><label><span>3D camera<small>Off shows the board from straight above. Press C in a match</small></span><input type="checkbox" id="scam" ${S.cam?'checked':''}></label><label><span>Impact effects<small>Flashes, sparks and shake</small></span><input type="checkbox" id="sfx" ${S.fx?'checked':''}></label><label><span>Pull strength<small>Higher needs less mouse movement</small></span><input type="range" id="sens" min="50" max="150" value="${S.sens}"></label><label><span>Sound volume</span><input type="range" class="vol" id="vol" min="0" max="100" value="${S.vol}"></label></div></div>
-  <div class="card"><h3>Move your progress</h3><p>Progress is kept in this browser only. Copy your backup code to keep it safe, or to carry on from another computer or web address.</p><button class="go" data-do="copy" data-a="backup">Copy backup code</button><h3 style="margin-top:8px"><label for="back">Restore from a code</label></h3><textarea id="back" spellcheck="false" placeholder="RC2:…"></textarea><button class="alt" data-do="restore">Restore</button><span class="mini">Version ${VERSION}</span></div></div>`;
+ const p=$('page'),y=p.scrollTop,code=$('code')?.value;
+ p.innerHTML=t==='stats'?statsHtml(S):pageHtml(t,{N,busy,seek});if(t==='rewards')wheel();
  paint();if(t==='stats')statsPaint(S);if(code&&$('code'))$('code').value=code;p.scrollTop=keep?y:0}
-function wheel(){const g=$('wheel').getContext('2d'),c=['#2b3038','#d93416','#1f2329','#f5f6f8','#6a43c4','#2b3038','#ffc145','#1f2329'];g.translate(270,270);
- WHEEL.forEach((v,i)=>{g.save();g.rotate(i*Math.PI/4);g.beginPath();g.moveTo(0,0);g.arc(0,0,250,-Math.PI/2-Math.PI/8,-Math.PI/2+Math.PI/8);g.closePath();g.fillStyle=c[i];g.fill();g.fillStyle=[3,6].includes(i)?'#101215':'#fff';g.textAlign='center';g.font='700 44px Geist,sans-serif';g.fillText(v==='card'?'Card':v==='rare'?'Rare':v,0,-172);if(typeof v==='string'){g.font='500 25px Geist,sans-serif';g.fillText(v==='card'?'1 striker':'card',0,-140)}g.restore()});
- g.beginPath();g.arc(0,0,256,0,7);g.lineWidth=20;g.strokeStyle='#3a404a';g.stroke();for(let i=0;i<16;i++){g.beginPath();g.arc(256*Math.cos(i*.3927),256*Math.sin(i*.3927),5,0,7);g.fillStyle='#ffffff';g.fill()}
- g.beginPath();g.arc(0,0,44,0,7);g.fillStyle='#3a404a';g.fill();g.beginPath();g.arc(0,0,32,0,7);g.fillStyle='#f5f6f8';g.fill()}
 let dlgLast='';
 function dialog(h,wide){const d=$('dlg');d.classList.toggle('wide',!!wide);$('dlgb').innerHTML=h;dlgLast=[h,wide];paint();if(!d.open)d.showModal();d.scrollTop=0}
 const shut=()=>$('dlg').open&&$('dlg').close();
