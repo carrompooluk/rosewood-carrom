@@ -1,8 +1,12 @@
 // Settings you may want to change later.
-export const VERSION='0.4.0';
+export const VERSION='0.5.0';
 
-// Where players' browsers find each other. {} uses the free public PeerJS service, which is fine for testing.
-// Before a public launch, run your own (see README) and fill in: {host:'play.example.com',port:443,path:'/',secure:true}
+// The game server. Leave this empty when the game and its server share one address, as they do on Cloudflare.
+// Fill it in only to let a copy of the game somewhere else use the server, like 'https://rosewood-carrom.example.workers.dev'
+export const SERVER='';
+
+// Only used when there is no game server: where players' browsers find each other. {} uses the free public PeerJS service, which is fine for testing.
+// To run your own, fill in: {host:'play.example.com',port:443,path:'/',secure:true}
 export let BROKER={};
 
 // For testing on one computer only: ?broker=localhost:9000

@@ -1,8 +1,9 @@
 // Connects players' browsers directly to each other (WebRTC, through the PeerJS library).
-// One player hosts the room and passes messages on; the others join with its five-letter code.
+// Used when there is no game server. One player hosts the room, and the referee (room.js) runs in their browser.
 import{BROKER}from'./config.js';
 import{newCode}from'./proto.js';
-const PRE='rosewood-carrom-3-',wait=ms=>new Promise(r=>setTimeout(r,ms));
+import{Room}from'./room.js';
+const PRE='rosewood-carrom-4-',wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function open(id){return new Promise((ok,no)=>{
  if(!globalThis.Peer||!globalThis.RTCPeerConnection)return no('browser-incompatible');
@@ -55,3 +56,12 @@ function greet(p,alive,ms){return new Promise(ok=>{const t0=Date.now();let busy=
  p.on('connection',c=>c.once('open',async()=>{if(busy)return c.close();busy=true;try{const l=await hostRoom();if(!alive()){l.close();done(null);return}c.send({go:l.code});done(l)}catch{busy=false;c.close()}}))})}
 export const WHY={'peer-unavailable':'No room has that code. Check it and try again.','browser-incompatible':'This browser cannot play online. Try the latest Chrome, Edge, Firefox or Safari.',timeout:'Found the room but could not connect. A strict office or school network can cause this.'};
 export const why=e=>WHY[e]||'Could not reach the online service. Check your internet and try again.';
+
+/* Both ends look the same to the game: send(message), on.msg(message), on.leave() */
+export function guest(l){const W={kind:'guest',code:l.code,on:{},send:d=>l.send(d),get rtt(){return l.rtt},rejoin:()=>l.rejoin(),close:()=>l.close()};l.on.msg=(id,d)=>W.on.msg?.(d);l.on.leave=()=>W.on.leave?.();return W}
+export function host(l,o){
+ const copy=d=>JSON.parse(JSON.stringify(d)),W={kind:'host',code:l.code,on:{},get rtt(){return l.rtt},close(){clearInterval(t);l.close()},send(d){d=copy(d);d.t==='hi'?R.join('me',d.tok,d.c,d.n):R.message('me',d)}};
+ const R=W.room=new Room({...o,send:(id,d)=>id==='me'?queueMicrotask(()=>W.on.msg?.(copy(d))):l.send(d,{to:id})});
+ l.on.msg=(id,d)=>d.t==='hi'?R.join(id,d.tok,d.c,Number.isInteger(d.n)?d.n:-1):R.message(id,d);l.on.leave=id=>R.leave(id);
+ const t=setInterval(()=>R.tick(),200);return W}
+export const wrapLink=(l,o)=>l.host?host(l,o):guest(l);

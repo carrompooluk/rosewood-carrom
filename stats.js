@@ -33,7 +33,5 @@ export function skills(h){const t=totals(h),lim=v=>Math.round(Math.min(100,Math.
  return[['Accuracy',lim(pct(t.hit,t.sh)*1.35),'Shots that pot a puck'],['Control',t.sh?lim(100-pct(t.foul,t.sh)*4):0,'Avoiding fouls'],['Runs',h.length?lim(h.reduce((a,m)=>a+m.L.best,0)/h.length/5*100):0,'Pucks in one visit'],
   ['Queen',lim(pct(qs.reduce((a,m)=>a+Math.min(1,m.L.q),0),qs.length)*1.4),'Winning the queen'],['Range',lim(even*100),'Using all four pockets'],['Winning',lim(pct(t.won,t.n)),'Matches won']]}
 export function rivals(h){const m=new Map();for(const g of h){if(!ONLINE.includes(g.k))continue;const r=m.get(g.o)||{o:g.o,av:g.av,w:0,l:0,rt:g.or,d:0};g.w?r.w++:r.l++;r.rt=g.or;r.av=g.av;r.d=g.d;m.set(g.o,r)}return[...m.values()].sort((a,b)=>b.w+b.l-a.w-a.l||b.d-a.d)}
-/* Ranked rating: the Elo system, moving faster in your first ten matches */
+/* Rating for matches played without a game server: the Elo system, moving faster in your first ten matches */
 export const eloGain=(me,op,won,games)=>Math.round((games<10?48:28)*((won?1:0)-1/(1+10**((op-me)/400))));
-export const LEAGUES=[[0,'Novice'],[950,'Club'],[1100,'County'],[1250,'National'],[1400,'Master'],[1600,'Grandmaster']];
-export const league=r=>{let i=0;while(LEAGUES[i+1]&&r>=LEAGUES[i+1][0])i++;return{i,n:LEAGUES[i][1],from:LEAGUES[i][0],to:LEAGUES[i+1]?.[0]}};

@@ -1,6 +1,6 @@
 // The weekly league: you against 19 computer rivals whose scores build up through the week.
 // They are worked out from the week and league name, so they are the same every time you look.
-export const TIERS=['Bronze','Silver','Gold','Platinum','Diamond'];
+export const TIERS=['Copper','Steel','Ruby','Sapphire','Emerald'];
 const NAMES=['Meera','Dadu','Iqbal','Zoya','Farhan','Lata','Joseph','Nani','Omar','Priya','Kofi','Elena','Arjun','Sana','Tomasz','Leila','Bilal','Grace','Ravi','Ines','Hamza','Tara','Mateo','Aisha','Viktor','Noor','Dev','Marta','Yusuf','Rosa'];
 const LO=[10,60,150,300,500],HI=[380,700,1200,2000,3200];
 function rng(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}

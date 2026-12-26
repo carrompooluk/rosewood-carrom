@@ -33,7 +33,6 @@ export const TRAILS=[
  {id:'none',n:'No trail',$:0,c:[]},{id:'light',n:'Soft light',$:600,c:['#ffffff']},{id:'ember',n:'Ember',$:2500,c:['#ff7a4a','#ffd08a']},
  {id:'tide',n:'Tide',$:2500,c:['#4fd3e8','#d2fbff']},{id:'royal',n:'Royal',$:5000,c:['#a987ff','#f0d9ff']},{id:'comet',n:'Comet',$:12000,c:['#ffe08a','#ff6a5c','#a987ff']}];
 export const BOTS=[['Meera',1],['Dadu',2],['Iqbal',3],['Zoya',4],['Farhan',5],['Lata',6],['Joseph',7],['Nani',8]];
-export const AV=[['#ffcf7a','#c98a5b','#2a1713','cap','#0e6d83'],['#f7a6b4','#b9774c','#1d100c','bun','#ffb322'],['#9fd6cf','#d3a27c','#e9e4dc','old','#642a70'],['#ffe08a','#8d5636','#120a08','turban','#d2432f'],['#c9b6f2','#e0ab82','#4a2417','long','#0f8f7b'],['#a9d48f','#a4683f','#17100d','beard','#23398c'],['#ffb98a','#c68a60','#33201a','plait','#c02a56'],['#a8d0f5','#6f4229','#0f0a09','flat','#f08a12'],['#f5c1dc','#cf9d78','#f2efe9','bun','#1c7a4d']];
 export const WEEK=[['pots','Pot 40 pucks',40,400],['wins','Win 5 matches',5,600],['queens','Pot the queen 3 times',3,500]];
 // Season track: free for everyone, restarts each month. n = coins, c = striker card of that rarity, t = trail, b = board
 export const TIER=250,SEASON=[{n:100},{c:0},{n:150},{c:1},{t:'light',n:600},{n:200},{c:1},{n:250},{c:0},{t:'ember',n:1500},{n:300},{c:2},{n:350},{c:1},{t:'tide',n:1500},{n:450},{c:2},{n:600},{c:3},{b:'jade',n:4000}];
@@ -43,7 +42,7 @@ export const BADGES=[ // id, name, how, test(S)
  ['first','First win','Win a match',s=>s.stat.won>=1],['ten','Regular','Win 10 matches',s=>s.stat.won>=10],['fifty','House champion','Win 50 matches',s=>s.stat.won>=50],
  ['run5','On a roll','Win 5 in a row',s=>s.stat.best>=5],['clean','Clean hands','Win without a foul',s=>s.hist.some(m=>m.w&&!m.x&&!m.L.foul)],['five','High five','Pot 5 in one visit',s=>s.hist.some(m=>m.L.best>=5)],
  ['queen10','Royal guard','Pot and cover 10 queens',s=>s.stat.queens>=10],['pots100','Century','Pot 100 pucks',s=>s.stat.pots>=100],['pots1k','Collector','Pot 1,000 pucks',s=>s.stat.pots>=1000],
- ['online','Hello, world','Win an online match',s=>s.stat.onw>=1],['online10','Well travelled','Win 10 online matches',s=>s.stat.onw>=10],['county','Rising star','Reach the County league',s=>s.rt>=1100],
+ ['online','Hello, world','Win an online match',s=>s.stat.onw>=1],['online10','Well travelled','Win 10 online matches',s=>s.stat.onw>=10],['county','Rising star','Reach Silver rank or better',s=>s.rg>=5&&s.rt>=1320],
  ['cup','Cup winner','Win a cup',s=>s.stat.cups>=1],['gold','Golden touch','Pot the golden shot',s=>s.stat.gold>=1],['trick','Trickster','Solve 12 trick shots',s=>Object.values(s.trick).filter(Boolean).length>=12],
  ['style','Showman','Earn 50 style shots',s=>s.stat.style>=50],['rush','Quick hands','Score 600 in Rush',s=>s.stat.rush>=600],
  ['palace','Palace guest','Win in the Palace hall',s=>s.hist.some(m=>m.w&&!m.x&&m.a===3&&['bot','team','cup'].includes(m.k))]];

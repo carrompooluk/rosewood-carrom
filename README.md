@@ -1,80 +1,56 @@
 # Rosewood Carrom
 
-A carrom game for the web browser. Play online, against the computer, or with friends on one PC.
-It is made of plain files, so there is nothing to build or install.
+An original carrom game for PC web browsers: ranked online matches, friends, world leaderboards, computer opponents, cups, trick shots, characters, strikers, chests and seasons.
 
-**Test version.** Search engines are told to skip it until launch.
+## Two addresses
 
-## Put it online with GitHub Pages
+- **GitHub Pages** (`https://carrompooluk.github.io/rosewood-carrom/`) serves the game only. Online matches link players' browsers directly. There are no accounts or world leaderboards there.
+- **Cloudflare** serves the game *and* its server. This is the full game: accounts, ranks, matchmaking, friends and leaderboards.
 
-1. Open this repository on github.com and go to **Settings**, then **Pages**.
-2. Under **Source**, choose **Deploy from a branch**.
-3. Choose the **main** branch and the **/ (root)** folder, then press **Save**.
-4. Wait a minute or two and refresh. The page shows your link: `https://YOUR-NAME.github.io/rosewood-carrom/`
+## Putting the server online
 
-Every later change to the files updates the site by itself.
+1. Make a free account at cloudflare.com.
+2. In the dashboard choose **Workers & Pages**, then **Create application**, then **Import a repository**.
+3. Connect GitHub, choose `rosewood-carrom`, keep the name `rosewood-carrom`, and press **Save and Deploy**.
 
-## Test online play
+Every later change to this repository goes live by itself. All settings are in `wrangler.jsonc`.
 
-1. Open the link and go to **Online**, then **Open a room**.
-2. Send the invite link to a friend, or open it in a private window or on another computer.
-3. Press **Start match** when they appear.
+## How online play stays fair
 
-Two tabs in the same browser share one profile. Use a private window to be a second player.
+Players only tell the server where they aimed and how hard. The server plays the shot itself (`room.js`), decides what happened, and tells everyone. Ranks use the Glicko-2 rating system (`rank.js`), change only after matches the server refereed, and the same two players can move each other's rank at most six times a day.
 
-## What is in it
+Coins, chests, strikers and levels are worked out in the player's browser and saved to their account. They never affect ranks, and every striker is equally strong online.
 
-- Carrom, Freestyle and Disc pool
-- Ranked matches, and private rooms for 2 to 4 players with computers filling empty seats
-- Rejoining after a lost connection, rematches, and set-phrase chat
-- Rush, a 90 second score chase with chains, and a free monthly season track
-- A 3D camera, striker trails, style-shot callouts and a live win chance
-- Knockout cups, 24 trick shots, practice with undo and shot suggestions, and replays
-- A stats page with shot maps, a player card, rating history, rivals, badges and match history
-- Point-and-pull aiming in any direction, with optional aim help
-- Chests for every win, daily rewards, and a weekly league against computer rivals
-- Arenas, strikers, boards, pucks, daily rewards and weekly goals
+## What the server stores
 
-## How online play works
+Nickname, character, optional username and scrambled password (PBKDF2), match results, rank, friends and a copy of the player's progress. No email addresses. Internet addresses are used for a short time in memory to stop abuse and are not saved. Players can delete their account from the Profile page.
 
-Players' browsers connect directly to each other. The free public [PeerJS](https://peerjs.com) service only introduces them.
-The player who takes a shot decides its result, and the others copy it.
-
-That is good for testing with friends. It also means:
-
-- progress, ratings and stats live in each player's own browser, so a determined cheat could change them
-- there is no shared leaderboard, because nothing central stores results
-- players' computers can see each other's internet address
-- some strict office or school networks may block it
-
-## Before the public launch
-
-- [ ] Add a small server and accounts, so results are checked, progress follows the player, and leaderboards are possible
-- [ ] Run your own connection service and put its address in `config.js`
-- [ ] Add a privacy notice and terms
-- [ ] Set your domain under **Settings > Pages > Custom domain**
-- [ ] Tell testers to copy their backup code first (Profile page), because progress does not move to a new web address by itself
-- [ ] Remove the `noindex` line in `index.html`
-
-## For developers
+## Files
 
 | File | What it does |
 | --- | --- |
-| `engine.js` | Physics, rules, computer players |
-| `main.js` | Matches, online rooms, drawing |
-| `pages.js` | What each menu page shows |
-| `aim.js` | Aim lines and aim help |
-| `hud.js` | Player panels, match intro and report |
-| `chests.js`, `weekly.js` | Chests; the weekly league |
-| `progress.js`, `sound.js` | Levels, coins, cards and season; sounds |
-| `net.js` | Connections and matchmaking |
-| `proto.js` | Online messages and the checks on them |
-| `stats.js`, `statsview.js` | Match records and the stats page |
-| `store.js` | Saved progress and backup codes |
-| `data.js`, `puzzles.js` | Strikers, boards, arenas, badges, trick shots |
-| `art.js` | Boards, pucks, characters, backgrounds |
-| `config.js` | Settings |
+| `index.html`, `style.css` | The page and its look |
+| `main.js` | The game itself |
+| `engine.js`, `aim.js` | Physics, rules, computer players, aiming help |
+| `room.js` | The referee for online matches |
+| `server/` | The game server, the nickname filter, and a test that plays it like real players and cheats would |
+| `online.js` | Talks to the server |
+| `net.js`, `peerjs.min.js` | Direct links between browsers, used when there is no server |
+| `social.js`, `pages.js`, `hud.js`, `statsview.js` | Menu pages, match panels and stats |
+| `rank.js`, `avatar.js`, `chests.js`, `reveal.js`, `weekly.js`, `progress.js` | Ranks, characters, chests, weekly league, levels |
+| `data.js`, `puzzles.js`, `config.js` | Things to win and buy, trick shots, settings |
 
-When you change any file, raise the version in `config.js` and in `index.html`, so browsers load the new files.
-Run the tests with `npm test` (Node 20 or newer). Run the game locally with `npm start`.
-The PeerJS library in `peerjs.min.js` is used under the MIT licence.
+## Changing the version
+
+After changing any file, raise the version in `config.js`, `package.json` and everywhere in `index.html`. That makes browsers fetch the new files.
+
+## Trying it on your own computer
+
+With Node.js installed: `npm start`, then open the address it prints. `npm test` checks the rules and ranks. With the game running, `npm run test:server` checks the server.
+
+## Before a public launch
+
+- A privacy notice and terms of use, checked by someone qualified
+- A way for players to report others, and someone to read the reports
+- Remove the `noindex` line in `index.html` so search engines can find the game
+- A trademark check on the final name
