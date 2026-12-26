@@ -3,17 +3,21 @@ import*as E from'./engine.js';
 import{MODES,WHO,ARENA,STR,NEED,COST,PUCK,BOARDS,BOTS,WEEK,WHEEL,TRAILS,SEASON,TAGS,LOGIN}from'./data.js';
 import{avatar,cache,puckImg,strImg,FR,MG,TOT,boardImg,ledImg,backdrop as paintCloth,arenaArt}from'./art.js';
 import{S,save,onSave,saveMatch,readMatch,backup,restore}from'./store.js';
-import{newLog,logShot,cell,eloGain,pct,pick as pickHist}from'./stats.js';
-import{slim,applySlim,cleanStart,cleanCard,cleanShot,cleanResult,cleanCode,newCode,PHRASES}from'./proto.js';
-import{hostRoom,joinRoom,findMatch,why}from'./net.js';
+import{newLog,logShot,cell,eloGain,pick as pickHist}from'./stats.js';
+import{applySlim,cleanStart,cleanCard,cleanShot,cleanResult,cleanCode,newCode,PHRASES}from'./proto.js';
+import{hostRoom,joinRoom,findMatch,wrapLink,why}from'./net.js';
+import{srv,connect,refresh,sit,tellHub,touch}from'./online.js';
+import{social,socialHtml,isSocial,loadBoard,loadOnline,rankUp}from'./social.js';
+import{reveal}from'./reveal.js';
 import{statsHtml,statsPaint,F}from'./statsview.js';
 import{PUZ}from'./puzzles.js';
-import{esc,fmt,rnd,one,day,week,addPts,need,sdef,stats,season,tierOf,addXp,giveCard,roll,badges,card,cupFee,cupPrize,starHtml,cardHtml,coinHtml,trailSvg}from'./progress.js';
+import{esc,fmt,rnd,one,day,week,addPts,need,sdef,stats,season,tierOf,addXp,giveCard,roll,badges,card,cupFee,cupPrize,starHtml,cardHtml,coinHtml,trailSvg,levelGift}from'./progress.js';
 import{snd}from'./sound.js';
 import{lineup,assist,wrap}from'./aim.js';
 import{CHEST,chestSvg,openChest}from'./chests.js';
 import{playerCard,report,flow,versus}from'./hud.js';
 import{TIERS}from'./weekly.js';
+import{titleOf}from'./rank.js';
 import{pageHtml,paint,wheel,HELP}from'./pages.js';
 import{TURN_SECONDS,REJOIN_SECONDS,ONLINE_PRIZE}from'./config.js';
 const{B,C,R,SR,PR,BY,X0,X1,DT,POCK,disc,rad,toW,fromW,dirW,step,newMatch,resolve,passTurn,points,clearAt,nearestFree,think,vmax,winChance}=E;
@@ -29,8 +33,8 @@ let lastPt=null,slowed=0;
 const run=()=>!inMatch()||['practice','trick','gold'].includes(G.kind)?0:G.kind==='rush'?G.chain-1:G.logs?.[G.cur]?.run||0; // pots in this visit
 const inMatch=()=>!!G&&G.kind!=='demo',net=()=>G?.kind==='net',scored=()=>me>=0&&['bot','team','cup','net'].includes(G.kind);
 const cur=()=>G.seats[G.cur],seatOff=i=>!!N?.players.find(p=>p.i===i)?.gone;
-const mine=i=>G.seats[i].ai!=null?(!net()||N?.host):(!net()||i===me); // does this computer run seat i?
-const human=()=>G&&G.phase==='aim'&&cur().ai==null&&mine(G.cur)&&!wait&&!RP&&!$('dlg').open&&!N?.hostGone;
+const mine=i=>!net()||i===me; // does this computer play seat i? Online, the referee plays the computer seats
+const human=()=>G&&G.phase==='aim'&&cur().ai==null&&mine(G.cur)&&!wait&&!RP&&!$('dlg').open&&!N?.lost;
 const forceOf=(s,i)=>net()||G.kind==='trick'?5:i===me?stats(s.st).f:Math.min(9,s.sf||5);
 const teamOf=()=>me>=0?G.seats[me].team:0,cloth=()=>paintCloth(inMatch()?G.arena:S.menu.arena);
 function localBodies(){const s=cur().seat;return G.bodies.map(b=>{const[x,y]=fromW(s,b.x,b.y);return{k:b.k,x,y}})}
@@ -42,9 +46,9 @@ function begin(){ // common to every new match
  for(const i in said)delete said[i];
  G.logs=G.seats.map(newLog);G.wp=[winChance(G,0)];streak=[];G.shots=0;t0=Date.now();G.t0=t0;hist=[];RP=null;lastShot=null;tab='play';N&&(N.q=[]);
  vt=net()?G.seats[me].seat*Math.PI/2:cur().ai==null?cur().seat*Math.PI/2:0;view=vt;ui();cloth();
- if(!scored())return beginTurn();
+ if(!scored()||N?.back)return beginTurn();
  // introduce the players, then start
- G.phase='wait';wait=calm?.2:2;if(net())N.snap=slim(G);else saveMatch({G,me,v:2});hud();
+ G.phase='wait';wait=calm?.2:2;if(!net())saveMatch({G,me,v:2});hud();
  const v=$('vs');v.innerHTML=versus(G,teamOf(),G.quick?'Ranked match':G.kind==='cup'?['Quarter-final','Semi-final','Final'][S.cup?.r]||'Cup':net()?'Friendly':ARENA[G.arena].n);v.hidden=false;clearTimeout(begin.t);begin.t=setTimeout(()=>{v.hidden=true},calm?200:2000);snd('vs')}
 function start(kind,mode,arena,o={}){
  const A=ARENA[arena],bots=[...BOTS].sort(()=>Math.random()-.5);me=0;
@@ -76,13 +80,13 @@ function beginTurn(){
  if(s.ai==null){H.x=run?nearestFree(localBodies(),G.kind==='rush'?H.x:C):C;$('slide').value=H.x;tmax=net()?TURN_SECONDS:['bot','team','cup'].includes(G.kind)?16+stats(s.st).t*2:0;timer=tmax;if(run&&net())snd('turn')}
  else{if(run)gen=think(G,forceOf(s,G.cur));tmax=0;timer=0;H.x=C}
  H.t=performance.now();if(run&&s.ai==null&&lastPt)point(lastPt);
- if(net()){N.snap=slim(G)}else if(['bot','team','local','cup'].includes(G.kind))saveMatch({G,me,v:2});
+ if(!net()&&['bot','team','local','cup'].includes(G.kind))saveMatch({G,me,v:2});
  hud()}
 
 /* A shot, from you, the computer or a player far away */
 function fire(x,a,p,remote){
  x=r4(x);a=r4(a);p=r4(p);const s=cur(),v=Math.max(.06,p)*vmax(forceOf(s,G.cur));
- if(net()&&!remote)out({t:'shot',i:G.cur,n:G.n,x,a,p});
+ if(net()&&!remote){N.sent={t:'shot',n:G.n,x,a,p};N.link.send(N.sent)}
  if(G.kind==='practice'||G.kind==='trick'){hist.push(JSON.stringify({b:G.bodies,g:G.teams[0].got}));if(hist.length>30)hist.shift()}
  for(const b of G.bodies){b.ox=b.x;b.oy=b.y;b.wl=0}
  shot={x,a,p,ms:performance.now()-H.t,brk:G.first,pots:[],tags:[]};streak=[];if(G.kind==='rush')G.run=true;
@@ -105,12 +109,11 @@ function onEv(t,b,p,q){
 function settle(){
  G.bodies=G.bodies.filter(b=>b.k!=='s');
  if(G.kind==='gold')return goldEnd();
- if(!mine(G.cur)){G.phase='sync';return} // the shooter's computer has the final say
+ if(net()){G.phase='sync';return} // online, the referee has the final say
  const i=G.cur,foul=G.foul,q=resolve(G);G.over=q.win;finishShot(i,{...q,foul})}
 function finishShot(i,q){
  G.n++;if(q.win<0&&!q.again)passTurn(G);
  for(const b of G.bodies){b.x=Math.round(b.x*1000)/1000;b.y=Math.round(b.y*1000)/1000}
- if(net())out({t:'end',i,n:G.n-1,s:slim(G),r:{msg:q.msg,own:q.own,queen:q.queen,win:q.win,again:q.again,foul:!!q.foul,pass:!!q.pass}});
  after(i,q)}
 function after(i,q){ // everything every player sees once a shot is over
  const s=G.seats[i],you=i===me;
@@ -137,7 +140,7 @@ function rushEnd(){
  dialog(`<h2>${best&&G.score?'New best!':'Time!'}</h2>${loot([big(fmt(G.score),'points'),big(G.potted,'pucks potted'),big('x'+G.top,'best chain')])}${badgeLine(nb)}<p>You earn ${fmt(coins)} coins and ${xp} experience. Your best is ${fmt(S.stat.rush)}.</p><button class="go" data-do="rush">Go again</button><button class="alt" data-do="home">Back to menu</button>`)}
 function record(won,early){ // add this match to your history
  const t=teamOf(),L=G.logs[me],foes=G.seats.filter(s=>s.team!==t),f=foes.find(s=>s.ai==null)||foes[0],k=net()?(G.quick?'quick':'room'):G.kind,sc=x=>G.mode==='free'?points(G.teams[x]):G.teams[x].got.length;
- if(k==='quick'){S.rt=Math.max(100,S.rt+(G.gain=eloGain(S.rt,f.rt||1000,won,S.rg)));S.rg++}
+ if(k==='quick'&&N?.link.kind!=='table'){S.rt=Math.max(100,S.rt+(G.gain=eloGain(S.rt,f.rt||1500,won,S.rg)));S.rg++}
  S.hist.push({d:Date.now(),k,m:G.mode,a:G.arena,o:foes.length>1?f.name+' and '+foes.find(s=>s!==f).name:f.name,av:f.av,or:f.rt||0,w:won?1:0,s:[sc(t),sc(1-t)],t:Math.min(7200,Math.round((Date.now()-(G.t0||Date.now()))/1000)),rt:k==='quick'?S.rt:0,x:early?1:0,L:{sh:L.sh,hit:L.hit,pot:L.pot,foul:L.foul,best:L.best,q:L.q,bs:L.bs,bp:L.bp,ms:Math.round(L.ms),sty:L.sty,pk:L.pk,pos:L.pos,pow:L.pow,from:L.from}});
  if(S.hist.length>400)S.hist.shift();
  const st=S.stat;st.played++;if(won){st.won++;st.run++;st.best=Math.max(st.best,st.run);if(net())st.onw++;else week().wins++}else st.run=0;
@@ -152,14 +155,14 @@ function finish(whyText){
  const again=lastShot&&!whyText?'<button class="link" data-do="lastreplay">Watch the last shot</button>':'',more=`<details><summary>Match report</summary>${flow(G,teamOf())}${report(G)}</details>`;
  if(G.kind==='trick')return trickEnd(w===0);
  if(G.kind==='local'){snd('win');snd('cheer',1);return dialog(`<div class="vic won"><h2>${esc(wn)} ${many?'win':'wins'}</h2></div>${report(G)}<div class="btns"><button class="go" data-do="again">Play again</button><button class="alt" data-do="home">Menu</button></div>${again}`,1)}
- const won=w===teamOf();record(won,!!whyText);const sty=G.logs[me].sty,xp=(won?100:40)+G.logs[me].pot*4+sty*10,bonus=won&&G.prize?Math.min(5,S.stat.run-1)*.1:0;let coins=0;
+ const won=w===teamOf();let gifts=0;record(won,!!whyText);const sty=G.logs[me].sty,xp=(won?100:40)+G.logs[me].pot*4+sty*10,bonus=won&&G.prize?Math.min(5,S.stat.run-1)*.1:0;let coins=0;
  if(net()){S.live=null;coins=won?(G.quick?ONLINE_PRIZE:50):0}else if(won)coins=Math.round((G.prize||0)*(1+bonus));
  S.coins+=coins;const up=addXp(xp);let cup='';
  if(G.kind==='cup')cup=cupResult(won);
  const chest=won?earnChest():-1,nb=badges();save();snd(won?'win':'bad');if(won)snd('cheer',1);
- const items=[];if(coins)items.push(big('+'+fmt(coins),bonus?`coins, ${S.stat.run} wins running: +${Math.round(bonus*100)}%`:'coins'));if(G.gain!=null)items.push(big((G.gain>0?'+':'')+G.gain,`rating, now ${S.rt}`));items.push(big('+'+xp,up?`experience. You are level ${S.lvl}!`:'experience'));items.push(big(fmt(week().pts),'league points'));
+ if(up)for(let l=S.lvl-up+1;l<=S.lvl;l++)if(levelGift(l).chest>=0)gifts++;const items=[];if(coins)items.push(big('+'+fmt(coins),bonus?`coins, ${S.stat.run} wins running: +${Math.round(bonus*100)}%`:'coins'));if(G.gain!=null)items.push(big((G.gain>0?'+':'')+G.gain,`rating, now ${S.rt}`));items.push(big('+'+xp,up?`experience. You are level ${S.lvl}!${gifts?' A bonus chest is waiting':''}`:'experience'));items.push(big(fmt(week().pts),'league points'));
  dialog(`<div class="vic ${won?'won':''}"><h2>${won?'Victory':'Defeat'}</h2><p>${whyText?esc(whyText):won?'You beat '+esc(names(1-w)):esc(wn)+(many?' win':' wins')+' this one'}</p></div>${cup}
- ${won?`<button class="chestbtn" data-do="chest" data-a="${S.chests.length-1}">${chestSvg(chest)}<span><b>${CHEST[chest].n}</b><br>Click to open</span></button>`:''}${loot(items)}${badgeLine(nb)}<div class="btns">${afterBtns()}</div>${more}${again}`,1);if(net())again2()}
+ ${won?`<button class="chestbtn" data-do="chest" data-a="${S.chests.length-1}">${chestSvg(chest)}<span><b>${CHEST[chest].n}</b><br>Click to open</span></button>`:''}<div id="rk">${G.quick&&N?.link.kind==='table'?rankUp(N.rated)||'<p class="mini">Working out your new rank…</p>':''}</div>${loot(items)}${badgeLine(nb)}<div class="btns">${afterBtns()}</div>${more}${again}`,1);if(net())again2();touch(true)}
 function goldEnd(){
  const g=G.bodies.find(b=>b.k==='g');let m=1e4;if(g)for(const p of POCK)m=Math.min(m,Math.hypot(g.x-p[0],g.y-p[1]));
  const won=!g&&!G.foul?1000:!g?300:m<130?300:m<240?150:75;S.coins+=won;S.day.gold=day();if(won===1000)S.stat.gold++;const nb=badges();save();snd(won>=300?'win':'good');G.phase='done';hud();
@@ -178,99 +181,77 @@ function cupResult(won){const c=S.cup;if(!c)return'';
  if(won&&c.r===3){S.coins+=cupPrize(c.a);S.stat.cups++;const k=giveCard(Math.min(3,1+c.a));return`<p><b>You won the cup!</b> The prize is ${fmt(cupPrize(c.a))} coins and a ${k.s.n} card.</p>`}
  return won?`<p>You are through to the ${c.r===2?'final':'semi-final'}.</p>`:`<p>Your cup ends here. ${esc(c.p[c.res[3][0]].n)} went on to win it.</p>`}
 
-/* ---------- Online: rooms and messages ----------
-   The host passes messages between players and runs any computer seats.
-   Whoever is shooting decides the result of that shot; everyone else copies it. */
-const out=(d,o)=>{if(!N)return;if(d.t==='shot'||d.t==='end'){N.outbox.push(d);if(N.outbox.length>6)N.outbox.shift()}N.link.send(d,o)};
-const room=(link,quick,mode)=>{N={link,host:link.host,code:link.code,quick,mode,size:2,state:'lobby',tok:newCode(16),players:[],q:[],outbox:[],again:new Set,hostGone:0,mix:0};link.on.msg=fromNet;link.on.leave=gone;if(link.host)N.players=[{...card(),me:true}];else link.send({t:'hi',tok:N.tok,c:card(),n:-1})};
-function endRoom(){if(!N)return;const l=N.link;clearTimeout(N.late);N=null;l.close();banner('')}
-const lobbyView=()=>({t:'lobby',mode:N.mode,size:N.size,p:N.players.map(p=>({name:p.name,av:p.av,st:p.st,rt:p.rt,pl:p.pl,w:p.w,acc:p.acc,best:p.best}))});
-function sendLobby(){if(!N?.host)return;for(const p of N.players)if(p.cid)N.link.send({...lobbyView(),me:N.players.indexOf(p)},{to:p.cid});if(N.state==='lobby'&&tab==='online'&&!inMatch())show('online')}
-function hostStart(){
- if(!N?.host)return;const P=N.players.filter(p=>!p.gone),two=N.size===2;if(P.length<2)return;
- // in 2 v 2 the first guest is your partner; Swap teams rotates the guests
- const guests=P.slice(1);for(let k=0;k<N.mix%Math.max(1,guests.length+(P.length<4?1:0));k++)guests.unshift(guests.pop());
- const slots=two?[0,1]:P.length===2&&N.mix%2?[0,1,2,3]:[0,2,1,3],seats=Array(N.size).fill(null),bots=[...BOTS].sort(()=>Math.random()-.5);
- [P[0],...guests].slice(0,N.size).forEach((p,k)=>{const i=slots[k];p.i=i;seats[i]={...cleanCard(p),seat:two?i*2:i,team:i%2,ai:null}});
- for(let i=0;i<N.size;i++)if(!seats[i]){const b=bots.pop();seats[i]={name:b[0],av:b[1],st:one(STR).id,rt:1000,pl:0,w:0,acc:0,best:0,seat:i,team:i%2,ai:2}}
- const g=newMatch({kind:'net',mode:N.mode,arena:rnd(0,3),quick:N.quick,seats});g.cur=rnd(0,N.size-1);const t=seats[g.cur].team;g.teams[t].col='w';g.teams[1-t].col='b';
- const msg={t:'start',mode:g.mode,arena:g.arena,quick:g.quick,seats,s:slim(g)};for(const p of N.players)if(p.cid&&p.i!=null)N.link.send({...msg,me:p.i},{to:p.cid});
- playNet(g,P[0].i)}
-function playNet(g,i){shut();G=g;me=i;Object.assign(N,{state:'play',q:[],outbox:[],again:new Set,asked:false,left:false});
- const f=G.seats.find(s=>s.team!==G.seats[me].team&&s.ai==null)||G.seats.find(s=>s.team!==G.seats[me].team);S.live={k:G.quick?'quick':'room',m:G.mode,o:f.name,av:f.av,or:f.rt,d:Date.now()};save();
- begin()}
-function fromNet(id,d){
- if(!N||typeof d.t!=='string')return;const p=N.host?N.players.find(p=>p.cid===id):null;
- if(N.host){
-  if(d.t==='hi')return hello(id,d);
-  if(!p)return;
-  if(d.t==='bye'){p.quit=true;return gone(id)}
-  if(d.t==='card'&&N.state==='lobby'){Object.assign(p,cleanCard(d.c));return sendLobby()}
-  if(d.t==='again'){N.again.add(p);N.link.send({t:'again',i:p.i},{except:id});return again2()}
-  if(['aim','shot','end','say'].includes(d.t)){if(p.i==null)return;d.i=p.i;N.link.send(d,{except:id})}else return;
- }else{
-  if(d.t==='full'){endRoom();show('online');return dialog('<h2>That room is full</h2><p>The match may already have started.</p><button class="go" data-do="close">Okay</button>')}
-  if(d.t==='bye'){N.quit=true;return gone(id)}
-  if(d.t==='lobby'){if(!Array.isArray(d.p))return;N.mode=['carrom','free','pool'].includes(d.mode)?d.mode:'carrom';N.size=d.size===4?4:2;N.players=d.p.slice(0,4).map((c,i)=>({...cleanCard(c),me:i===d.me}));if(tab==='online'&&!inMatch())show('online');return}
-  if(d.t==='start'){const g=cleanStart(d);if(g&&Number.isInteger(d.me)&&g.seats[d.me]?.ai===null){N.quick=g.quick;N.players=g.seats.map((s,i)=>({...s,i})).filter(s=>s.ai==null);playNet(g,d.me)}return}
-  if(d.t==='resume'){N.hostGone=0;for(const q of N.players)q.gone=0;if(net()){if(d.s?.n>G.n){G.bodies=[];applySlim(G,d.s);N.q=[];G.over>=0?(G.phase='over',wait=.3):beginTurn()}for(const m of N.outbox)if(m.n>=d.n)N.link.send(m)}return hud()}
-  if(d.t==='away'||d.t==='back'){const q=N.players.find(q=>q.i===d.i);if(q)q.gone=d.t==='away'?Date.now():0;return hud()}
-  if(d.t==='bot'){const s=G?.seats[d.i];if(net()&&s){s.ai=2;N.players=N.players.filter(q=>q.i!==d.i);toast(s.name+' left. The computer takes over',2200);if(G.cur===d.i&&G.phase==='aim')tmax=0;hud()}return}
-  if(d.t==='again'){N.again.add(N.players.find(q=>q.i===d.i));return again2()}
- }
- if(d.t==='say'){if(net()&&PHRASES[d.k]&&G.seats[d.i])say(d.i,PHRASES[d.k]);return}
+/* ---------- Online ----------
+   A referee runs every online match: on the game server, or in the host's browser when there is no server (room.js).
+   We tell it where we aim and shoot. It tells everyone what happened. */
+const hi=make=>N.link.send({t:'hi',tok:N.tok,c:card(),n:net()?G.n:-1,...(make?{make:1}:{})});
+function room(link,quick,mode,o={}){N={link,code:link.code,quick,mode,size:2,mix:0,me:0,state:'lobby',tok:o.tok||newCode(16),players:[],q:[],again:new Set,lost:0,back:!!o.back};link.on.msg=fromNet;link.on.leave=dropped;hi(o.make)}
+function endRoom(bye){if(!N)return;const l=N.link;clearTimeout(N.late);N=null;l.close(bye);banner('')}
+const redraw=t=>{if(tab===t&&!inMatch())show(t,1)};
+function playNet(g,i){shut();G=g;me=i;Object.assign(N,{state:'play',q:[],again:new Set,asked:false,left:false,rated:null,sent:null});
+ const f=G.seats.find(s=>s.team!==G.seats[me].team&&s.ai==null)||G.seats.find(s=>s.team!==G.seats[me].team);S.live={k:G.quick?'quick':'room',m:G.mode,o:f.name,av:f.av,or:f.rt,d:Date.now(),...(N.link.kind==='table'?{code:N.code,tok:N.tok}:{})};save();
+ begin();N.back=false}
+function fromNet(d){
+ if(!N||!d||typeof d.t!=='string')return;const t=d.t,who=()=>N.players.find(q=>q.i===d.i);
+ if(t==='full'||t==='none'){const b=N.back;endRoom(false);if(b)return lostLive();show('online');return dialog(t==='full'?'<h2>That room is full</h2><p>The match may already have started.</p><button class="go" data-do="close">Okay</button>':'<h2>No room has that code</h2><p>Check it and try again. Rooms close when the host leaves.</p><button class="go" data-do="close">Okay</button>')}
+ if(t==='bye'){N.quit=true;return dropped()}
+ if(t==='lobby'){if(!Array.isArray(d.p))return;if(d.p.length>N.players.length&&N.players.length)snd('good');N.mode=['carrom','free','pool'].includes(d.mode)?d.mode:'carrom';N.size=d.size===4?4:2;N.mix=Number.isInteger(d.mix)?d.mix:0;N.me=d.me;N.players=d.p.slice(0,4).map(cleanCard);return redraw('online')}
+ if(t==='start'||t==='resume'){const g=cleanStart(d);if(!g||!Number.isInteger(d.me)||!g.seats[d.me]||g.seats[d.me].ai!=null)return;
+  clearTimeout(N.late);N.lost=0;N.quick=g.quick;N.players=g.seats.map((s,i)=>({...s,i})).filter(s=>s.ai==null);
+  if(t==='start'||!net())playNet(g,d.me);
+  else{G.seats.forEach((s,i)=>s.ai=g.seats[i].ai);if(G.n!==g.n||G.over!==g.over){applySlim(G,d.s);N.q=[];wait=0;if(G.over>=0){G.phase='over';wait=.3}else beginTurn()}else if(N.sent?.n===G.n)N.link.send(N.sent)}
+  if(t==='resume'){if(G.over>=0&&G.phase!=='done'){G.phase='over';wait=.3}else if(tmax&&d.left>0)timer=Math.min(tmax,d.left);banner('');hud()}return}
+ if(t==='rated'){N.rated=d;if(d.to!=null){S.rt=d.to;S.rg=d.games;if(G?.phase==='done'){const h=S.hist.at(-1);if(h?.k==='quick')h.rt=S.rt}save()}const e=$('rk');if(e&&G?.phase==='done'){e.innerHTML=rankUp(d);if(e.querySelector('.up'))snd('win')}return void refresh().catch(()=>{})}
  if(!net())return;
- if(d.t==='aim'){const a=cleanShot(d);if(a&&d.i===G.cur&&d.n===G.n&&G.phase==='aim'&&!mine(d.i))RA=a}
- else if((d.t==='shot'||d.t==='end')&&N.q.length<40)N.q.push(d)}
-function hello(id,d){
- const tok=String(d.tok||'').slice(0,20),old=N.players.find(p=>p.tok&&p.tok===tok);
- if(old){if(old.cid&&old.cid!==id)N.link.conns.delete(old.cid);old.cid=id;old.gone=0;
-  if(net()){N.link.send({t:'resume',s:N.snap,n:G.n},{to:id});const from=Number.isFinite(d.n)?d.n:0;for(const m of N.outbox)if(m.n>=from)N.link.send(m,{to:id});N.link.send({t:'back',i:old.i},{except:id});toast(old.name+' is back')}else sendLobby();return hud()}
- if(N.state!=='lobby'||N.players.length>=(N.quick?2:N.size)||tok.length<8)return N.link.send({t:'full'},{to:id});
- N.players.push({...cleanCard(d.c),cid:id,tok});snd('good');clearTimeout(N.late);
- if(N.quick)hostStart();else sendLobby()}
-function gone(id){
- if(!N)return;
- if(N.host){const p=N.players.find(p=>p.cid===id);if(!p)return;p.cid=null;
-  if(N.state==='play'&&net()&&G.over<0){p.gone=p.quit?1:Date.now();N.link.send({t:'away',i:p.i})}
-  else{N.players=N.players.filter(q=>q!==p);N.again.delete(p);if(net())leftAfter(p.name);else sendLobby()}
-  return hud()}
- if(N.state==='play'&&net()&&G.over<0){N.hostGone=N.quit?1:Date.now();if(!N.quit)rejoin();return hud()}
+ if(t==='over'){if(G.phase!=='done'&&(d.w===0||d.w===1))netWin(d.w,String(d.why||'').slice(0,80));return}
+ if(t==='away'||t==='back'){const q=who();if(q){q.gone=t==='away'?Date.now():0;if(!q.gone)toast(q.name+' is back')}return hud()}
+ if(t==='left')return leftAfter(who()?.name||'The other player');
+ if(t==='bot'){const s=G.seats[d.i];if(!s)return;s.ai=2;N.players=N.players.filter(q=>q.i!==d.i);toast(s.name+' left. The computer takes over',2200);if(G.cur===d.i&&G.phase==='aim')tmax=0;return hud()}
+ if(t==='again'){const q=who();if(q)N.again.add(q);return again2()}
+ if(t==='say'){if(PHRASES[d.k]&&G.seats[d.i])say(d.i,PHRASES[d.k]);return}
+ if(t==='aim'){const a=cleanShot(d);if(a&&d.i===G.cur&&d.n===G.n&&G.phase==='aim'&&d.i!==me)RA=a}
+ else if((t==='shot'||t==='end')&&N.q.length<40)N.q.push(d)}
+function dropped(){ // our line to the referee has gone
+ if(!N)return;if(net()&&G.over<0){N.lost=N.quit?1:Date.now();if(!N.quit)rejoin();return hud()}
  if(net())return leftAfter('The other player');
- endRoom();show('online');dialog('<h2>The room has closed</h2><p>The host left or lost connection.</p><button class="go" data-do="close">Okay</button>')}
-async function rejoin(){const n=N;while(N===n&&n.hostGone&&Date.now()-n.hostGone<REJOIN_SECONDS*1000){try{await n.link.rejoin();if(N!==n)return;n.link.send({t:'hi',tok:n.tok,c:card(),n:G?.n??0});return}catch{}await new Promise(r=>setTimeout(r,1500))}}
-function leftAfter(n){N.left=true;const b=$('rematch');if(b){b.disabled=true;b.textContent=n+' has left'}}
-function again2(){const b=$('rematch');if(!b||!N)return;if(N.left||(N.host&&N.players.length<2)){b.disabled=true;b.textContent='The other player has left';return}
- const want=[...N.again].filter(p=>p&&!p.me&&p.i!==me);b.textContent=N.asked?'Waiting for the others…':want.length?`${want[0].name} wants a rematch`:'Rematch';b.disabled=!!N.asked;
- if(N.host&&N.asked&&N.players.filter(p=>p.cid).every(p=>N.again.has(p))){N.asked=false;N.again.clear();hostStart()}}
+ const b=N.back,q=N.quick,m=N.mode;endRoom(false);if(b)return lostLive();show('online');if(q)return quick(m);dialog('<h2>The room has closed</h2><p>The host left or lost connection.</p><button class="go" data-do="close">Okay</button>')}
+async function rejoin(){const n=N;while(N===n&&n.lost&&Date.now()-n.lost<REJOIN_SECONDS*1000){try{await n.link.rejoin();if(N!==n)return;hi();return}catch{}await new Promise(r=>setTimeout(r,1500))}}
+function leftAfter(n){N.left=n;again2()}
+function again2(){const b=$('rematch');if(!b||!N)return;if(N.left){b.disabled=true;b.textContent=N.left+' has left';return}
+ const want=[...N.again];b.textContent=N.asked?'Waiting for the others…':want.length?`${want[0].name} wants a rematch`:'Rematch';b.disabled=!!N.asked}
 const banner=t=>{const b=$('net');b.hidden=!t;if(b.textContent!==t)b.textContent=t};
-function netTick(){ // clocks for dropped players, and playing back what others did
+function netTick(){ // waiting for dropped players, and playing back what others did
  if(!N||!net())return false;
- const off=N.host?N.players.filter(p=>p.gone):N.hostGone?[{name:N.players.find(p=>p.i!==me&&G.seats.length===2)?.name||'The host',gone:N.hostGone,hostp:1}]:N.players.filter(p=>p.gone);
- if(off.length&&G.over<0){const p=off[0],left=REJOIN_SECONDS-(Date.now()-p.gone)/1000;
-  if(left>0){banner(`${p.name} lost connection. Waiting ${Math.ceil(left)}s for them to return`);return true}
-  if(G.seats.length===2)netWin(teamOf(),`${p.name} ${N.quit||p.quit?'left the match':'did not come back'}.`);
-  else if(N.host){N.players=N.players.filter(q=>q!==p);G.seats[p.i].ai=2;N.link.send({t:'bot',i:p.i});toast(p.name+' left. The computer takes over',2200);if(G.cur===p.i&&(G.phase==='aim'||G.phase==='sync')){if(G.phase==='sync')applySlim(G,N.snap);beginTurn()}hud()}
-  else if(p.hostp){banner('');S.live=null;save();endRoom();demo();cloth();show('online');dialog('<h2>Match ended</h2><p>The host left, so this match does not count.</p><button class="go" data-do="close">Okay</button>');return true}
-  if(!N||G.over>=0)return true}
- banner('');
+ const p=N.players.find(p=>p.gone);
+ if(G.over<0&&(N.lost||p)){const left=REJOIN_SECONDS-(Date.now()-(N.lost||p.gone))/1000;
+  if(N.lost&&left<=0){const table=N.link.kind==='table';if(!table&&G.seats.length>2){banner('');S.live=null;save();endRoom();demo();show('online');dialog('<h2>Match ended</h2><p>The host left, so this match does not count.</p><button class="go" data-do="close">Okay</button>');return true}
+   N.left='The other player';netWin(table?1-teamOf():teamOf(),table?'Your connection was lost.':'The host left the match.');return true}
+  banner(N.lost?`Connection lost. Reconnecting, ${Math.ceil(left)}s left`:`${p.name} lost connection. Waiting ${Math.max(0,Math.ceil(left))}s for them to return`);if(N.lost)return true}else banner('');
  // Each turn has a number. Late copies are dropped, and a result for a turn we missed is taken as it stands.
- while(N.q.length&&(N.q[0].n<G.n||!Number.isInteger(N.q[0].n)||mine(N.q[0].i)))N.q.shift();
- const m=N.q[0];
- if(m&&!wait&&(G.phase==='aim'||G.phase==='sync')){
-  if(m.t==='shot'){N.q.shift();const s=cleanShot(m);if(s&&m.n===G.n&&m.i===G.cur&&G.phase==='aim'){H.x=s.x;H.a=s.a;fire(s.x,s.a,s.p,true)}}
-  else{N.q.shift();if((m.i===G.cur||m.n>G.n)&&G.seats[m.i]&&applySlim(G,m.s)){G.n=m.n+1;after(m.i,cleanResult(m.r))}}}
+ while(N.q.length&&!(N.q[0].n>=G.n))N.q.shift();
+ const m=N.q[0];if(!m||wait||(G.phase!=='aim'&&G.phase!=='sync'))return!!p;N.q.shift();
+ if(m.t==='shot'){const s=cleanShot(m);if(s&&m.n===G.n&&m.i===G.cur&&m.i!==me&&G.phase==='aim'){H.x=s.x;H.a=s.a;fire(s.x,s.a,s.p,true)}}
+ else if(G.seats[m.i]&&applySlim(G,m.s))after(m.i,cleanResult(m.r));
  return false}
 function netWin(team,text){banner('');G.over=team;wait=0;finish(text)}
 let seek=0;
+const oops=(h,e)=>{show('online');dialog(`<h2>${h}</h2><p>${esc(typeof e==='string'||e?.type?why(e.type||e):srv.url?'Could not reach the game server. Check your internet and try again.':why(e))}</p><button class="go" data-do="close">Okay</button>`)};
 async function quick(mode){const id=++seek;S.menu.om=mode;save();show('online');
+ if(srv.url){if(!tellHub({t:'queue',mode})){seek=0;oops('Could not look for a match')}return}
  try{const l=await findMatch(mode,()=>id===seek);if(id!==seek){l?.close();return}
-  seek=0;room(l,true,mode);if(l.host)N.late=setTimeout(()=>{if(N?.link===l&&N.players.length<2){endRoom();quick(mode)}},15000);else N.late=setTimeout(()=>{if(N?.link===l&&N.state==='lobby'){endRoom();quick(mode)}},15000);show('online')}
- catch(e){if(id===seek){seek=0;show('online');dialog(`<h2>Could not look for a match</h2><p>${why(e)}</p><button class="go" data-do="close">Okay</button>`)}}}
-async function openRoom(){busy='Opening your room';show('online');try{const l=await hostRoom();busy='';room(l,false,S.menu.om);show('online')}catch(e){busy='';show('online');dialog(`<h2>Could not open a room</h2><p>${why(e)}</p><button class="go" data-do="close">Okay</button>`)}}
-async function enter(code){busy='Joining room '+code;show('online');try{const l=await joinRoom(code);busy='';room(l,false,'carrom');show('online')}catch(e){busy='';show('online');dialog(`<h2>Could not join</h2><p>${why(e)}</p><button class="go" data-do="close">Okay</button>`)}}
+  seek=0;room(wrapLink(l,{quick:true,mode}),true,mode);late(mode);redraw('online')}
+ catch(e){if(id===seek){seek=0;oops('Could not look for a match',e)}}}
+const late=mode=>{const l=N.link;N.late=setTimeout(()=>{if(N?.link===l&&N.state==='lobby'){endRoom();quick(mode)}},15000)}; // the other player never arrived
+async function openRoom(then){busy='Opening your room';show('online');try{const l=srv.url?await sit(newCode()):wrapLink(await hostRoom(),{mode:S.menu.om});busy='';room(l,false,S.menu.om,{make:1});N.link.send({t:'opt',mode:S.menu.om});show('online');then?.()}catch(e){busy='';oops('Could not open a room',e)}}
+async function enter(code){busy='Joining room '+code;show('online');try{const l=srv.url?await sit(code):wrapLink(await joinRoom(code));busy='';room(l,false,'carrom');show('online')}catch(e){busy='';oops('Could not join',e)}}
+// The server found us a match
+srv.on.go=async d=>{const code=cleanCode(d.code);if(!code||!seek)return;seek=0;const m=S.menu.om;if(inMatch()){shut();RP=null;saveMatch(null);G=null;demo()}try{room(await sit(code),true,m);late(m);redraw('online')}catch(e){oops('Could not join the match',e)}};
+srv.on.invite=d=>{const c=cleanCode(d.code),f=cleanCard(d.from);if(!c||N)return;snd('turn');if(inMatch()||$('dlg').open||$('rv').open)return toast(f.name+' invited you to play',3000);dialog(`<h2>${esc(f.name)} wants to play</h2><p>Join their private room?</p><button class="go" data-do="accept" data-a="${c}">Join</button><button class="alt" data-do="close">Not now</button>`)};
+srv.on.friends=d=>toast(d.ok?`${cleanCard({name:d.from}).name} is now your friend`:`${cleanCard({name:d.from}).name} wants to be friends`,2600);
+srv.on.line=()=>redraw('online');srv.on.down=()=>{if(seek&&srv.url){seek=0;toast('Lost the connection to the game server',2600)}redraw('online')};
+srv.on.change=()=>{bar();redraw('online')};srv.on.renamed=()=>{bar();toast('That nickname is not allowed, so you have been given a new one',3600);redraw('profile')};srv.on.loaded=()=>{bar();cloth();if(!inMatch())show(tab,1)};
 let busy='';
-addEventListener('pagehide',()=>N?.link.close());
+addEventListener('pagehide',()=>{if(N?.link.kind!=='table'||N.state==='lobby')N?.link.close()}); // on the server, a reload can come back to its match
 
 /* ---------- Messages on the board ---------- */
 let toastT=0;function toast(m,ms=1500){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
@@ -294,10 +275,10 @@ function hud(){
  $('slide').disabled=cur().ai!=null||G.phase!=='aim'||!mine(G.cur);
  $('replay').hidden=!lastShot||K==='gold';$('replay').disabled=G.phase!=='aim'||!!RP;$('undo').disabled=!hist.length||G.phase!=='aim'}
 function bar(){
- $('coins').textContent=fmt(S.coins);$('cam').innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${S.cam?'<path d="M7 6h10l4 12H3z"/>':'<path d="M5 5h14v14H5z"/>'}</svg>`;$('lv').textContent='Level '+S.lvl;$('lvb').style.width=S.xp/need(S.lvl)*100+'%';if($('chipav').dataset.i!=S.av){$('chipav').innerHTML=avatar(S.av);$('chipav').dataset.i=S.av}
+ $('coins').textContent=fmt(S.coins);$('cam').innerHTML=`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${S.cam?'<path d="M7 6h10l4 12H3z"/>':'<path d="M5 5h14v14H5z"/>'}</svg>`;$('lv').textContent=(innerWidth>1180?titleOf(S.lvl)+' ':'')+S.lvl;$('lvb').style.width=S.xp/need(S.lvl)*100+'%';if($('chipav').dataset.i!=S.av){$('chipav').innerHTML=avatar(S.av);$('chipav').dataset.i=S.av}
  $('mute').innerHTML=`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>${S.mute?'<path d="M16 9.500l5 5m0-5l-5 5"/>':'<path d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'}</svg>`;$('mute').setAttribute('aria-pressed',S.mute);
- const w=week(),d=day();document.querySelector('[data-a=rewards]').classList.toggle('dot',S.login.d!==d||S.day.box!==d||S.day.spin!==d||S.day.gold!==d||WEEK.some(q=>w[q[0]]>=q[2]&&!w.got.includes(q[0])));document.querySelector('[data-a=season]').classList.toggle('dot',tierOf()>season().got);const n=S.chests.length;$('chests').hidden=!n;$('chests').innerHTML=n?chestSvg(S.chests.at(-1))+`<span>Open chest${n>1?' ('+n+')':''}</span>`:'';document.querySelector('[data-a=leaders]').classList.toggle('dot',!!S.prize)}
-onSave(bar);
+ const w=week(),d=day();document.querySelector('[data-a=rewards]').classList.toggle('dot',S.login.d!==d||S.day.box!==d||S.day.spin!==d||S.day.gold!==d||WEEK.some(q=>w[q[0]]>=q[2]&&!w.got.includes(q[0])));document.querySelector('[data-a=season]').classList.toggle('dot',tierOf()>season().got);const n=S.chests.length;$('chests').hidden=!n;$('chests').innerHTML=n?chestSvg(S.chests.at(-1))+`<span>Open chest${n>1?' ('+n+')':''}</span>`:'';document.querySelector('[data-a=leaders]').classList.toggle('dot',!!S.prize);document.querySelector('[data-a=online]').classList.toggle('dot',!!S.srp||srv.friends.some(f=>f.state==='wants'))}
+onSave(bar);onSave(()=>touch());
 function ui(){
  const m=inMatch();document.body.classList.toggle('inmatch',m);if(!m){document.body.classList.remove('hot');$('vs').hidden=true}$('nav').hidden=m;$('chip').disabled=m;$('leave').hidden=!m;$('leave').textContent=G?.kind==='practice'?'End practice':G?.kind==='rush'?'End run':G?.kind==='trick'?'Trick shots':'Leave match';
  $('cam').hidden=!m;if(!m)$('wp').hidden=true;
@@ -318,9 +299,9 @@ function menu(){
 /* ---------- Other pages ---------- */
 function show(t,keep){
  tab=t;ui();if(t==='play'){menu();return}
- const p=$('page'),y=p.scrollTop,code=$('code')?.value;
- p.innerHTML=t==='stats'?statsHtml(S):pageHtml(t,{N,busy,seek});if(t==='rewards')wheel();
- paint();if(t==='stats')statsPaint(S);if(code&&$('code'))$('code').value=code;p.scrollTop=keep?y:0}
+ const p=$('page'),y=p.scrollTop,code=$('code')?.value,fid=$('fid')?.value;
+ if(isSocial(t))p.innerHTML=socialHtml(t,{N,busy,seek});else p.innerHTML=t==='stats'?statsHtml(S):pageHtml(t);if(!keep)t==='leaders'?loadBoard():t==='online'&&loadOnline();if(t==='rewards')wheel();
+ paint();if(t==='stats')statsPaint(S);if(code&&$('code'))$('code').value=code;if(fid&&$('fid'))$('fid').value=fid;p.scrollTop=keep?y:0}
 let dlgLast='';
 function dialog(h,wide){const d=$('dlg');d.classList.toggle('wide',!!wide);$('dlgb').innerHTML=h;dlgLast=[h,wide];paint();if(!d.open)d.showModal();d.scrollTop=0}
 const shut=()=>$('dlg').open&&$('dlg').close();
@@ -337,17 +318,16 @@ const DO={
  quit(){if(scored()&&G.over<0){G.over=1-teamOf();record(false,true);S.live=null;if(G.kind==='cup')cupResult(false);save()}const c=G.kind==='cup'?'challenges':net()?'online':'play';DO.home();if(c!=='play')show(c)},
  home(){const o=net();shut();RP=null;saveMatch(null);S.live=null;endRoom();G=null;demo();show(o?'online':'play');cloth()},
  again(){shut();const g=G,A=ARENA[g.arena];if(g.kind!=='local'&&S.coins<A.fee&&g.arena>0)return DO.home();start(g.kind,g.mode,g.arena)},
- rematch(){if(!N)return;N.asked=true;if(!N.host)N.link.send({t:'again'});else N.link.send({t:'again',i:me});again2()},
+ rematch(){if(!N||N.left)return;N.asked=true;N.link.send({t:'again'});again2()},accept(a){shut();const c=cleanCode(a);if(c&&!N)enter(c)},invite(a){const go=()=>{if(N&&tellHub({t:'invite',to:a,code:N.code}))toast('Invitation sent')};N?go():openRoom(go)},
  close:shut,help,mute(){S.mute=!S.mute;save()},
  undo(){if(G.phase!=='aim'||!hist.length)return;const o=JSON.parse(hist.pop());G.bodies=o.b;G.teams[0].got=o.g;lastShot=null;beginTurn()},
  hint(){if(human()&&!hintGen){hintGen=think({...G,first:G.first,mode:'free',seats:[{...cur(),ai:3}]},forceOf(cur(),G.cur),true);toast('Thinking…',900)}},
  replay(){if(lastShot&&G.phase==='aim'&&!RP)playback()},
  lastreplay(){if(!lastShot)return;const d=dlgLast;shut();playback(()=>{dialog(...d);if(net())again2()})},
- chat(a){const i=me;if(net()){if(Date.now()-(N.said||0)<1200)return;N.said=Date.now();say(i,PHRASES[a]);N.link.send({t:'say',i,k:+a});return}
+ chat(a){const i=me;if(net()){if(Date.now()-(N.said||0)<1200)return;N.said=Date.now();say(i,PHRASES[a]);N.link.send({t:'say',k:+a});return}
   const w=['Nice shot','Unlucky','Good game'][a];say(i,w);const b=G.seats.findIndex(s=>s.ai!=null&&s.team);setTimeout(()=>inMatch()&&say(b,one(a==1?['Next time','Hmm!']:a==2?['Good game!','You too']:['Thank you','Ha, luck!'])),1100)},
- chest(a){const i=a===undefined?S.chests.length-1:+a,t=S.chests[i];if(t===undefined)return;S.chests.splice(i,1);const c=openChest(t),done=inMatch()&&G.phase==='done',left=S.chests.length;save();snd('drum');setTimeout(()=>{snd('win');snd('cheer',.6)},750);
-  if(!inMatch())show(tab,1);
-  dialog(`<h2 style="text-align:center">${CHEST[t].n}</h2><div class="opening">${chestSvg(t)}</div>${loot([coinHtml(c.coins),...c.cards.map(x=>cardHtml(x)),...(c.trail?[`${trailSvg(c.trail)}<br><b>${c.trail.n}</b><br><span class="mini">New trail!</span>`]:[])]).replace('"loot"','"loot late"')}<div class="btns">${left?`<button class="go" data-do="chest">Open another (${left})</button>`:''}${done?afterBtns():`<button class="${left?'alt':'go'}" data-do="close">Collect</button>`}</div>`,1);if(done&&net())again2()},
+ chest(a){const i=a===undefined?S.chests.length-1:+a,t=S.chests[i];if(t===undefined)return;S.chests.splice(i,1);const c=openChest(t);save();const end=inMatch()&&G.phase==='done';if(!end)shut();document.querySelector('.chestbtn')?.remove();
+  reveal(t,c,{left:()=>S.chests.length,more:()=>DO.chest(),close(){if(!inMatch())show(tab,1)}})},
  login(){const d=day();if(S.login.d===d)return;S.login={d,n:S.login.n+1};const q=LOGIN[(S.login.n-1)%7],got=[];if(q.n){S.coins+=q.n;got.push(coinHtml(q.n))}if(q.c!=null)got.push(cardHtml(giveCard(q.c)));if(q.k!=null){S.chests.push(q.k);got.push(`${chestSvg(q.k)}<b>${CHEST[q.k].n}</b>`)}save();snd('win');show('rewards',1);
   dialog(`<h2>Day ${(S.login.n-1)%7+1} reward</h2>${loot(got)}<div class="btns">${q.k!=null?'<button class="go" data-do="chest">Open it now</button>':''}<button class="${q.k!=null?'alt':'go'}" data-do="close">Collect</button></div>`)},
  prize(){const p=S.prize;if(!p)return;S.prize=null;const got=[],e=p.rank%10,nth=p.rank+(p.rank>10&&p.rank<14?'th':['th','st','nd','rd'][e]||'th');if(p.coins){S.coins+=p.coins;got.push(coinHtml(p.coins))}if(p.chest>=0){S.chests.push(p.chest);got.push(`${chestSvg(p.chest)}<b>${CHEST[p.chest].n}</b>`)}save();snd('win');if(!inMatch())show(tab,1);
@@ -358,7 +338,6 @@ const DO={
  up(a){const o=S.own[a],l=o.l;if(o.c<NEED[l]||S.coins<COST[l])return;o.c-=NEED[l];S.coins-=COST[l];o.l++;save();snd('win');show('strikers',1)},
  buy(a,t){const x={bd:BOARDS,pk:PUCK,tr:TRAILS}[t].find(i=>i.id===a);if(!x||S[t].includes(a)||S.coins<x.$)return;S.coins-=x.$;S[t].push(a);snd('win');DO.use(a,t)},
  use(a,t){if(t==='bd')S.board=a;else if(t==='tr')S.trail=a;else S.puck=a;save();show('shop',1)},
- av(a){S.av=+a;save();show('profile',1)},
  box(){if(S.day.box===day())return;S.day.box=day();const c=rnd(8,25)*10,k=giveCard(roll(1));S.coins+=c;save();snd('win');show('rewards',1);dialog(`<h2>Lucky box</h2>${loot([coinHtml(c),cardHtml(k)])}<button class="go" data-do="close">Collect</button>`)},
  spin(){if(S.day.spin===day())return;S.day.spin=day();const i=rnd(0,7),v=WHEEL[i];let h;if(typeof v==='number'){S.coins+=v;h=coinHtml(v)}else h=cardHtml(giveCard(v==='rare'?rnd(1,2):0));
   save();$('spin').disabled=true;$('wheel').style.transform=`rotate(${360*6-i*45+(Math.random()-.5)*30}deg)`;for(let n=0;n<16;n++)setTimeout(()=>snd('tick'),n*n*14);
@@ -369,13 +348,14 @@ const DO={
  week(a){const q=WEEK.find(x=>x[0]===a),w=week();if(w[a]<q[2]||w.got.includes(a))return;w.got.push(a);S.coins+=q[3];save();snd('win');show('rewards',1)},
  trick(a){shut();start('trick','pool',S.menu.arena,{puz:+a})},cup:a=>newCup(+a),cupplay(){const c=S.cup,r=c.res[c.r],foe=c.p[r[r.indexOf(0)^1]];start('cup',c.m,c.a,{foe})},tocup(){DO.goto('challenges')},
  sf(a,t){F[t]=t==='last'?+a:a;F.more=12;show('stats',1)},more(){F.more+=24;show('stats',1)},
- om(a){S.menu.om=a;save();show('online',1)},quick(){quick(S.menu.om)},stop(){seek=0;endRoom();show('online')},open:openRoom,
+ om(a){S.menu.om=a;save();show('online',1)},quick(){quick(S.menu.om)},stop(){seek=0;if(srv.url)tellHub({t:'cancel'});endRoom();show('online')},open:()=>openRoom(),
  join(){const c=cleanCode($('code').value);if(c)enter(c);else dialog('<h2>Check the code</h2><p>Room codes have five letters and numbers, with no O, 0, 1 or I.</p><button class="go" data-do="close">Okay</button>')},
- leaveroom(){endRoom();show('online')},rmode(a){N.mode=a;S.menu.om=a;save();sendLobby()},rsize(a){if(N.players.length<=+a)N.size=+a;sendLobby()},mix(){N.mix++;show('online',1)},hoststart:hostStart,
- async copy(a){const t=a==='backup'?backup():a,b=document.querySelector('[data-do=copy]'),o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{dialog(`<h2>Copy this</h2><textarea readonly>${esc(t)}</textarea><button class="go" data-do="close">Done</button>`);$('dlgb').querySelector('textarea').select()}setTimeout(()=>{if(b.isConnected)b.textContent=o},1600)},
+ leaveroom(){endRoom();show('online')},rmode(a){S.menu.om=a;save();N.link.send({t:'opt',mode:a})},rsize(a){N.link.send({t:'opt',size:+a})},mix(){N.link.send({t:'opt',mix:1})},hoststart(){N.link.send({t:'go'})},
+ async copy(a){const t=a==='backup'?backup():a,b=document.querySelector(`[data-do=copy][data-a="${a}"]`),o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{dialog(`<h2>Copy this</h2><textarea readonly>${esc(t)}</textarea><button class="go" data-do="close">Done</button>`);$('dlgb').querySelector('textarea').select()}setTimeout(()=>{if(b.isConnected)b.textContent=o},1600)},
  restore(){if(restore($('back').value)){show('profile');cloth();dialog(`<h2>Welcome back, ${esc(S.name)}</h2><p>Level ${S.lvl}, with ${S.hist.length} saved matches.</p><button class="go" data-do="close">Continue</button>`)}else dialog('<h2>That code did not work</h2><p>Copy the whole code, starting with RC2, and try again. Nothing was changed.</p><button class="go" data-do="close">Okay</button>')}
 };
-function toastCard(s,m){toast(`${s.name}: rated ${s.rt}, ${s.w} won of ${s.pl}, ${s.acc}% accuracy.${m.length?` You are ${m.filter(h=>h.w).length} - ${m.filter(h=>!h.w).length} against them.`:' First time you have met.'}`,3600)}
+Object.assign(DO,social({show,dialog,shut,toast,save,redraw,busy(t){busy=t;show('online')},joined(){show('online');toast('Welcome! Your first five ranked matches set your rank',3200)}}));
+function toastCard(s,m){if(s.id&&srv.url)return DO.player(s.id);toast(`${s.name}:  ${s.w} won of ${s.pl}, ${s.acc}% accuracy.${m.length?` You are ${m.filter(h=>h.w).length} - ${m.filter(h=>!h.w).length} against them.`:' First time you have met.'}`,3600)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.a,b.dataset.t)});
 document.addEventListener('input',e=>{const i=e.target.id;
  if(i==='slide'){if(human())H.x=+e.target.value}else if(/^nm\d$/.test(i)){S.names[+i[2]]=e.target.value;save()}
@@ -408,8 +388,8 @@ area.addEventListener('wheel',e=>{if(human()){e.preventDefault();setX(H.x+Math.s
 function setX(x){H.x=Math.max(X0,Math.min(X1,x));$('slide').value=H.x}
 function tryFire(){if(!clearAt(localBodies(),H.x)){toast('A puck is in the way. Move the striker');H.p=0;return}fire(H.x,H.ta,H.p)}
 const keys={};
-addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='code')return DO.join();if(e.target.matches?.('[role=button][data-do]'))return e.target.click()}
- if(!inMatch()||e.target.type==='text')return;const k=e.key.toLowerCase();if(k==='c'&&!e.repeat)return DO.cam();if(k==='r'&&!e.repeat)return DO.replay();if(k==='shift')keys.shift=true;
+addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='code')return DO.join();if(e.target.id==='fid')return DO.addfriend();if(['user','pw','old'].includes(e.target.id))return $('formgo')?.click();if(e.target.matches?.('[role=button][data-do]'))return e.target.click()}
+ if(!inMatch()||['text','password'].includes(e.target.type)||$('rv').open)return;const k=e.key.toLowerCase();if(k==='c'&&!e.repeat)return DO.cam();if(k==='r'&&!e.repeat)return DO.replay();if(k==='shift')keys.shift=true;
  if(k==='escape'){H.drag=null;H.p=0;H.charge=false;return}
  if($('dlg').open||e.target.closest?.('button'))return;if(['a','d','arrowleft','arrowright',' '].includes(k)){e.preventDefault();keys[k]=true;if(k===' '&&human()&&!e.repeat){H.charge=true;H.ct=0}}});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k===' '&&H.charge){H.charge=false;if(human()&&H.p>.05)tryFire();H.p=0}});
@@ -454,7 +434,7 @@ function tick(dt){
  const run=mine(G.cur);
  if(!run){ // somebody else's turn, far away
   if(RA&&G.phase==='aim'){const k=Math.min(1,dt*14);H.x+=(RA.x-H.x)*k;H.a=wrap(H.a+wrap(RA.a-H.a)*k);H.p+=(RA.p-H.p)*k}
-  if(tmax||G.phase==='sync'){timer-=dt;ring();if(timer<-20){const p=N.players.find(p=>p.i===G.cur);timer=0;if(N.host&&p){p.gone=1;p.quit=true}else if(!N.host&&!N.hostGone&&G.seats.length===2)N.hostGone=1}}
+  if(tmax&&G.phase==='aim'){timer-=dt;ring()}
   return}
  if(G.phase==='sync')return;
  if(cur().ai!=null){
@@ -466,9 +446,9 @@ function tick(dt){
  H.a=wrap(H.a+wrap(H.ta-H.a)*(1-Math.exp(-dt*26)));
  if(H.charge){H.ct+=dt;H.p=.5-.5*Math.cos(Math.min(H.ct*2,1e3))}
  tellAim();
- if(tmax){const o=timer;timer-=dt;ring();if(timer<5&&Math.ceil(o)!==Math.ceil(timer))snd('tick');if(timer<=0){Object.assign(H,{p:0,drag:null,charge:false});outOfTime()}}}
+ if(tmax){const o=timer;timer-=dt;ring();if(timer<5&&Math.ceil(o)!==Math.ceil(timer))snd('tick');if(timer<=0){Object.assign(H,{p:0,drag:null,charge:false});if(net()){G.phase='sync';hud()}else outOfTime()}}}
 const ring=()=>{const r=document.querySelector('.pl.on .ring');if(r){r.style.setProperty('--t',Math.max(0,tmax?timer/tmax*100:100)+'%');r.parentNode.classList.toggle('low',tmax>0&&timer<6)}};
-function tellAim(){if(!net())return;const t=performance.now(),k=[r4(H.x),r4(H.a),r4(H.p)].join();if(t-aimAt<80||k===N.aimed)return;aimAt=t;N.aimed=k;N.link.send({t:'aim',i:G.cur,n:G.n,x:r4(H.x),a:r4(H.a),p:r4(H.p)})}
+function tellAim(){if(!net())return;const t=performance.now(),k=[r4(H.x),r4(H.a),r4(H.p)].join();if(t-aimAt<150||k===N.aimed)return;aimAt=t;N.aimed=k;N.link.send({t:'aim',n:G.n,x:r4(H.x),a:r4(H.a),p:r4(H.p)})}
 function draw(){
  if(!px||!G||$('play').hidden)return;const k=px/TOT,c=cx,turn=Math.abs(Math.sin(2*view)),sc=1-.27*turn,P=PUCK.find(p=>p.id===S.puck)||PUCK[0],bodies=RP?RP.bs:G.bodies,deep=!inMatch()||cam.th>0,up=deep?7:0;
  $('slabs').style.opacity=turn>.02?0:1;
@@ -511,14 +491,17 @@ function frame(){advance(net()?1:.05);draw();watch();requestAnimationFrame(frame
 setInterval(()=>{if(document.hidden&&net())advance(30);if(net()&&N){$('ping').textContent=N.link.rtt?`Connection ${N.link.rtt} ms`:'';}},250); // keep online matches going in a background tab
 
 /* ---------- Boot ---------- */
-if(S.live){ // closed the page during an online match: that is a loss
- const l=S.live;S.live=null;if(l.k==='quick'){S.rt=Math.max(100,S.rt+eloGain(S.rt,l.or,false,S.rg));S.rg++}
- S.hist.push({d:l.d,k:l.k,m:l.m,a:0,o:l.o,av:l.av,or:l.or,w:0,s:[0,0],t:0,rt:l.k==='quick'?S.rt:0,x:1,L:newLog()});S.stat.played++;S.stat.run=0;save()}
+function lostLive(){ // left during an online match and could not get back: that is a loss
+ const l=S.live;if(!l)return;S.live=null;if(l.k==='quick'&&!l.code){S.rt=Math.max(100,S.rt+eloGain(S.rt,l.or,false,S.rg));S.rg++}
+ S.hist.push({d:l.d,k:l.k,m:l.m,a:0,o:l.o,av:l.av,or:l.or,w:0,s:[0,0],t:0,rt:l.k==='quick'?S.rt:0,x:1,L:newLog()});S.stat.played++;S.stat.run=0;save();if(!inMatch())show(tab==='play'?'play':'online')}
 const invited=()=>/^#join-(\w{5})$/i.exec(location.hash);
 function invite(){const m=invited(),c=m&&cleanCode(m[1]);if(!m)return;history.replaceState(null,'',location.pathname+location.search);if(!c||N||inMatch())return;enter(c)}
 const sv=readMatch(),inv=invited();
 if(sv?.v===2&&sv.G?.seats&&!inv){G=sv.G;me=sv.me;view=vt=cur().ai==null&&G.kind==='local'?cur().seat*Math.PI/2:0;ui();cloth();beginTurn();toast('Welcome back. Match resumed')}
-else{demo();show('play');cloth();invite()}
-addEventListener('hashchange',invite);
+else{demo();show('play');cloth()}
+if(!S.live?.code)lostLive();
+connect().then(async up=>{addEventListener('hashchange',invite);
+ if(S.live){if(!up)lostLive();else try{const l=S.live;room(await sit(l.code),l.k==='quick',l.m,{tok:l.tok,back:1})}catch{lostLive()}}else invite();
+ bar();if(isSocial(tab)&&!inMatch())show(tab,1);if(tab==='leaders')loadBoard()});
 bar();requestAnimationFrame(frame);document.fonts?.ready.then(()=>{if(tab==='rewards')show('rewards')});
-if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.game={cam,get G(){return G},get N(){return N},get me(){return me},get S(){return S},H,DO,fire,think,save};
+if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.game={cam,get G(){return G},get N(){return N},get me(){return me},get S(){return S},H,DO,fire,think,save,srv};

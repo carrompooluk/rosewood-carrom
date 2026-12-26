@@ -1,25 +1,8 @@
-// All drawing: characters, pucks, strikers, boards and the tablecloth.
+// All drawing: pucks, strikers, boards and the tablecloth.
 import{B,C,PC,PR,BY,X0,X1,POCK}from'./engine.js';
-import{ARENA,AV,BOARDS}from'./data.js';
+import{ARENA,BOARDS}from'./data.js';
 
-export function avatar(i){const[bg,sk,hr,ty,sh]=AV[i%AV.length],o=[];
- o.push(`<rect width="64" height="64" fill="${bg}"/><rect width="64" height="64" fill="#0b0d10" opacity=".18"/>`);
- if(ty==='long')o.push(`<path d="M14 58V28a18 18 0 0 1 36 0v30z" fill="${hr}"/>`);
- if(ty==='plait')o.push(`<path d="M44 26c8 6 7 16 4 24l5 9-10-2c0-10 0-20-4-28z" fill="${hr}"/>`);
- if(ty==='bun')o.push(`<circle cx="32" cy="9" r="7" fill="${hr}"/>`);
- o.push(`<path d="M8 66c0-15 11-20 24-20s24 5 24 20z" fill="${sh}"/><path d="M26 40h12v9a6 6 0 0 1-12 0z" fill="${sk}"/><path d="M26 44c4 4 8 4 12 0v3c-4 4-8 4-12 0z" fill="#0003"/>`);
- o.push(`<circle cx="18.500" cy="30" r="3" fill="${sk}"/><circle cx="45.500" cy="30" r="3" fill="${sk}"/><path d="M19 27a13 13 0 0 1 26 0c0 11-6 18-13 18s-13-7-13-18z" fill="${sk}"/><path d="M38 15c9 5 8 24-4 30 7 0 11-7 11-18 0-6-3-10-7-12z" fill="#0002"/>`);
- if(ty==='cap')o.push(`<path d="M17 24a15 13 0 0 1 30 0z" fill="${sh}"/><path d="M30 22h22c1 4-2 5-6 4z" fill="${hr}"/>`);
- else if(ty==='turban')o.push(`<path d="M15 25c-2-16 12-20 18-19 10 0 18 7 16 19-10-6-24-6-34 0z" fill="${sh}"/><path d="M17 19c10-4 20-9 24-12M22 23c10-3 18-8 25-10" stroke="#fff5" stroke-width="2" fill="none"/><path d="M20 34c2 14 22 14 24 0-4 4-20 4-24 0z" fill="${hr}"/>`);
- else if(ty==='old')o.push(`<path d="M17 28c-2-8 3-15 8-16-4 4-5 9-6 16zM47 28c2-8-3-15-8-16 4 4 5 9 6 16z" fill="${hr}"/><path d="M23 38c4-4 14-4 18 0-4 2-14 2-18 0z" fill="${hr}"/>`);
- else o.push(`<path d="M17 29c-1-15 7-20 15-20s16 5 15 20c-3-6-6-9-10-11-5 4-14 4-20 11z" fill="${hr}"/>`);
- if(ty==='beard')o.push(`<path d="M19 30c0 13 6 18 13 18s13-5 13-18c-3 5-6 6-13 6s-10-1-13-6z" fill="${hr}"/>`);
- const ey=ty==='turban'?27:29;
- o.push(`<circle cx="26.500" cy="${ey}" r="2" fill="#1a0d0a"/><circle cx="37.500" cy="${ey}" r="2" fill="#1a0d0a"/><path d="M28 38c2.500 2.500 5.500 2.500 8 0" stroke="${ty==='beard'||ty==='turban'?'#fff':'#7a2a1e'}" stroke-width="2" fill="none" stroke-linecap="round"/>`);
- if(ty==='old'||ty==='flat')o.push(`<g fill="#fff3" stroke="#2a1713" stroke-width="1.600"><circle cx="26" cy="${ey}" r="5"/><circle cx="38" cy="${ey}" r="5"/></g>`);
- if(ty==='bun'||ty==='plait')o.push(`<circle cx="32" cy="21.500" r="1.500" fill="#c4162a"/>`);
- return `<svg viewBox="0 0 64 64" aria-hidden="true">${o.join('')}</svg>`}
-
+export{avatar}from'./avatar.js';
 export const mk=(w,h=w)=>{const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c};
 export const cache=new Map(),memo=(k,f)=>{if(!cache.has(k)){if(cache.size>90)cache.clear();cache.set(k,f())}return cache.get(k)};
 export function puckImg(cols,px){return memo('p'+cols[0]+cols[1]+Math.round(px),()=>{

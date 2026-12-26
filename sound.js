@@ -19,6 +19,7 @@ export function snd(k,v=1){if(!AC||S.mute)return;const n=AC.currentTime;
  else if(k==='ooh')noise(.8,.06,520,2.5,0,.2,330);
  else if(k==='drum')for(let i=0;i<9;i++){tone(150,.09,.1+i*.02,'sine',i*.075,60);noise(.05,.03+i*.008,1800,1,i*.075,.004)}
  else if(k==='vs'){tone(90,.5,.35,'sine',0,40);noise(.4,.1,300,.7,0,.01,120);tone(392,.4,.09,'sawtooth',.02);tone(587,.4,.07,'sawtooth',.02)}
+ else if(k==='burst'){noise(.7,.2,700,.6,0,.01,3200);tone(110,.5,.3,'sine',0,45);[784,988,1175,1568,1976].forEach((f,i)=>tone(f,.45,.07,'triangle',.05+i*.05))}
  else if(k==='turn')tone(740,.12,.12,'triangle');
  else if(k==='tick')tone(1200,.03,.08,'square')}
 addEventListener('pointerdown',()=>{if(!AC)try{AC=new AudioContext()}catch{}AC?.resume?.()},true);
