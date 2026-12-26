@@ -31,6 +31,8 @@ Two tabs in the same browser share one profile. Use a private window to be a sec
 - A 3D camera, striker trails, style-shot callouts and a live win chance
 - Knockout cups, 24 trick shots, practice with undo and shot suggestions, and replays
 - A stats page with shot maps, a player card, rating history, rivals, badges and match history
+- Point-and-pull aiming in any direction, with optional aim help
+- Chests for every win, daily rewards, and a weekly league against computer rivals
 - Arenas, strikers, boards, pucks, daily rewards and weekly goals
 
 ## How online play works
@@ -61,6 +63,9 @@ That is good for testing with friends. It also means:
 | `engine.js` | Physics, rules, computer players |
 | `main.js` | Matches, online rooms, drawing |
 | `pages.js` | What each menu page shows |
+| `aim.js` | Aim lines and aim help |
+| `hud.js` | Player panels, match intro and report |
+| `chests.js`, `weekly.js` | Chests; the weekly league |
 | `progress.js`, `sound.js` | Levels, coins, cards and season; sounds |
 | `net.js` | Connections and matchmaking |
 | `proto.js` | Online messages and the checks on them |
