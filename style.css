@@ -238,3 +238,4 @@ svg .ax,.ax{fill:var(--mut);font-size:13px}.card svg text,dialog svg text{font-f
 @media(max-width:700px){.ranks span{display:none}.rankhero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.rankhero>div{width:100%}.road{grid-template-columns:repeat(3,1fr)}.road div:nth-child(n+4){display:none}.plx{grid-template-columns:auto 1fr}.plx>svg:last-child{display:none}.vb{display:none}}
 .lite .rays{display:none}
 .set>*>.seg{flex:none}#plx~.loot .big{font-size:23px;line-height:1.3}
+.duo .stack2{align-content:start}
