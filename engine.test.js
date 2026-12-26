@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';
-import*as E from'../js/engine.js';import{PUZ}from'../js/puzzles.js';
+import*as E from'./engine.js';import{PUZ}from'./puzzles.js';
 const aim=(G,perfect)=>{const g=E.think(G,5,perfect);let r;while(!(r=g.next()).done);return r.value};
 function shoot(G,p,v=E.vmax(5)){const s=G.seats[G.cur],[x,y]=E.toW(s.seat,p.x,E.BY),[dx,dy]=E.dirW(s.seat,Math.sin(p.a),-Math.cos(p.a));
  G.pots=[];G.foul=false;G.bodies.unshift({k:'s',x,y,vx:dx*p.p*v,vy:dy*p.p*v});let n=0;while(E.step(G.bodies,(t,b)=>{if(t==='pot')b.k==='s'?G.foul=true:G.pots.push(b.k)}))assert.ok(n++<6000,'shot never stops');
@@ -13,3 +13,5 @@ test('a queen that is not covered goes back',()=>{const G=base({pots:['q']});G.b
 test('potting the striker returns a puck and ends the turn',()=>{const G=base({foul:true,pots:['w']});G.teams[0].got=['w','w'];G.bodies=G.bodies.filter(b=>b.k!=='w');const r=E.resolve(G);assert.equal(r.again,false);assert.equal(G.teams[0].got.length,1);assert.equal(G.bodies.filter(b=>b.k==='w').length,2)});
 test('you cannot win Carrom while the queen is on the board',()=>{const G=base({pots:['w']});G.teams[0].got=Array(8).fill('w');assert.equal(E.resolve(G).win,-1);assert.equal(G.teams[0].got.length,8)});
 test('every trick shot can be solved within its par',()=>{PUZ.forEach((z,i)=>{let ok=false;for(let t=0;t<40&&!ok;t++){const G=E.newMatch({mode:'pool',kind:'trick',par:z.par,first:false,seats:[{seat:0,team:0,ai:3}]});G.bodies=z.b.map(b=>E.disc(...b));let r={win:-1};while(r.win<0){shoot(G,aim(G,true));r=E.resolve(G)}ok=r.win===0&&G.used<=z.par}assert.ok(ok,`${i+1} ${z.n}`)})});
+test('Rush multiplies chains, resets on a miss or foul, and never runs out of pucks',()=>{const G=E.newMatch({kind:'rush',mode:'free',score:0,chain:1,top:1,potted:0,seats:[{seat:0,team:0}]});const go=(p,f)=>{G.pots=p;G.foul=!!f;return E.resolve(G)};go(['w']);go(['b']);assert.deepEqual([G.score,G.chain],[40,3]);go([]);assert.equal(G.chain,1);go(['q'],true);assert.equal(G.score,40);for(let i=0;i<9;i++)go(['b']);assert.equal(G.chain,5);G.bodies.length=3;go([]);assert.equal(G.bodies.length,19)});
+test('win chance is even at the start, favours the leader and always adds up to one',()=>{for(const mode of['carrom','free','pool']){const G=E.newMatch({mode,seats:[{seat:0,team:0},{seat:2,team:1}]});assert.ok(Math.abs(E.winChance(G,0)-.5)<.06);assert.ok(Math.abs(E.winChance(G,0)+E.winChance(G,1)-1)<1e-9);G.teams[0].got=Array(7).fill('w');assert.ok(E.winChance(G,0)>.68);G.over=1;assert.equal(E.winChance(G,0),0)}});

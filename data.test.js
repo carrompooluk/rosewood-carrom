@@ -1,5 +1,5 @@
 import test from'node:test';import assert from'node:assert/strict';
-import{newMatch}from'../js/engine.js';import*as P from'../js/proto.js';import*as T from'../js/stats.js';import{S,FRESH,repair,backup,restore}from'../js/store.js';
+import{newMatch}from'./engine.js';import*as P from'./proto.js';import*as T from'./stats.js';import{S,FRESH,repair,backup,restore}from'./store.js';
 const seats=[{name:'A',seat:0,team:0,ai:null},{name:'B',seat:2,team:1,ai:null}];
 test('a match survives being sent to another player',()=>{const G=newMatch({kind:'net',mode:'carrom',seats,n:7}),H=P.cleanStart({mode:'carrom',arena:2,quick:true,seats,s:JSON.parse(JSON.stringify(P.slim(G)))});assert.deepEqual(P.slim(H),P.slim(G));assert.equal(H.quick,true)});
 test('bad messages are refused or made safe',()=>{
@@ -13,3 +13,6 @@ test('a shot is logged once, and a foul never counts as a pot',()=>{const L=T.ne
 test('ratings are fair: equal players trade equal points',()=>{assert.equal(T.eloGain(1000,1000,true,20),14);assert.equal(T.eloGain(1000,1000,false,20),-14);assert.ok(T.eloGain(1000,1400,true,20)>T.eloGain(1400,1000,true,20));assert.equal(T.league(1000).n,'Club')});
 test('backup codes restore everything, and junk changes nothing',()=>{assert.deepEqual(repair(FRESH()),FRESH());S.name='Zoë 🎯';S.coins=4321;S.hist=[rec(1,{from:[5,6]})];const c=backup(),was=JSON.parse(JSON.stringify(S));Object.assign(S,FRESH());assert.equal(S.coins,500);assert.ok(restore(c));assert.deepEqual(JSON.parse(JSON.stringify(S)),JSON.parse(JSON.stringify(repair(was))));assert.equal(S.name,'Zoë 🎯');
  for(const b of['','RC2:','RC2:!!!','hello'])assert.equal(restore(b),false);assert.equal(S.coins,4321);const x=repair({v:2,coins:'<b>',hist:[{d:1,L:{sh:'<i>'}}],own:{evil:{l:9}},st:'evil'});assert.equal(x.coins,500);assert.equal(x.hist[0].L.sh,0);assert.equal(x.st,'ivory')});
+import fs from'node:fs';import{VERSION}from'./config.js';
+test('every file is loaded with the current version',()=>{const h=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'),v=[...h.matchAll(/\?v=([\d.]+)/g)].map(m=>m[1]);assert.equal(v.length,16);assert.ok(v.every(x=>x===VERSION));for(const f of fs.readdirSync(new URL('.',import.meta.url)))if(/^(?!main|peerjs).*(?<!test)\.js$/.test(f))assert.ok(h.includes(`./${f}?v=`),f)});
+test('a save from the first online version still loads, with new things added',()=>{const o=FRESH();for(const k of['cam','fx','sens','tr','trail','season'])delete o[k];delete o.stat.style;o.coins=777;const n=repair(o);assert.equal(n.coins,777);assert.deepEqual([n.cam,n.fx,n.sens,n.trail,n.stat.style,n.season.got],[true,true,100,'none',0,0])});

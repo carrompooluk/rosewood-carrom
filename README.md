@@ -27,6 +27,8 @@ Two tabs in the same browser share one profile. Use a private window to be a sec
 - Carrom, Freestyle and Disc pool
 - Ranked matches, and private rooms for 2 to 4 players with computers filling empty seats
 - Rejoining after a lost connection, rematches, and set-phrase chat
+- Rush, a 90 second score chase with chains, and a free monthly season track
+- A 3D camera, striker trails, style-shot callouts and a live win chance
 - Knockout cups, 24 trick shots, practice with undo and shot suggestions, and replays
 - A stats page with shot maps, a player card, rating history, rivals, badges and match history
 - Arenas, strikers, boards, pucks, daily rewards and weekly goals
@@ -46,7 +48,7 @@ That is good for testing with friends. It also means:
 ## Before the public launch
 
 - [ ] Add a small server and accounts, so results are checked, progress follows the player, and leaderboards are possible
-- [ ] Run your own connection service and put its address in `js/config.js`
+- [ ] Run your own connection service and put its address in `config.js`
 - [ ] Add a privacy notice and terms
 - [ ] Set your domain under **Settings > Pages > Custom domain**
 - [ ] Tell testers to copy their backup code first (Profile page), because progress does not move to a new web address by itself
@@ -56,15 +58,18 @@ That is good for testing with friends. It also means:
 
 | File | What it does |
 | --- | --- |
-| `js/engine.js` | Physics, rules, computer players |
-| `js/main.js` | Menus, matches, online rooms, drawing |
-| `js/net.js` | Connections and matchmaking |
-| `js/proto.js` | Online messages and the checks on them |
-| `js/stats.js`, `js/statsview.js` | Match records and the stats page |
-| `js/store.js` | Saved progress and backup codes |
-| `js/data.js`, `js/puzzles.js` | Strikers, boards, arenas, badges, trick shots |
-| `js/art.js` | Boards, pucks, characters, backgrounds |
-| `js/config.js` | Settings |
+| `engine.js` | Physics, rules, computer players |
+| `main.js` | Matches, online rooms, drawing |
+| `pages.js` | What each menu page shows |
+| `progress.js`, `sound.js` | Levels, coins, cards and season; sounds |
+| `net.js` | Connections and matchmaking |
+| `proto.js` | Online messages and the checks on them |
+| `stats.js`, `statsview.js` | Match records and the stats page |
+| `store.js` | Saved progress and backup codes |
+| `data.js`, `puzzles.js` | Strikers, boards, arenas, badges, trick shots |
+| `art.js` | Boards, pucks, characters, backgrounds |
+| `config.js` | Settings |
 
+When you change any file, raise the version in `config.js` and in `index.html`, so browsers load the new files.
 Run the tests with `npm test` (Node 20 or newer). Run the game locally with `npm start`.
-The PeerJS library in `js/vendor` is used under the MIT licence.
+The PeerJS library in `peerjs.min.js` is used under the MIT licence.
