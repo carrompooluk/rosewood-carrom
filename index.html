@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rosewood Carrom</title>
+<meta name="description" content="Play carrom in your browser: online against friends, against the computer, or together on one PC.">
+<meta name="robots" content="noindex"><!-- Test version: keeps it out of search engines. Remove this line when you launch. -->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#33091a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Hind:wght@400;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cloth" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:-1"></canvas>
+<header>
+  <nav id="nav" aria-label="Sections">
+    <button data-do="tab" data-a="play">Play</button><button data-do="tab" data-a="online">Online</button><button data-do="tab" data-a="challenges">Challenges</button><button data-do="tab" data-a="strikers">Strikers</button><button data-do="tab" data-a="shop">Shop</button><button data-do="tab" data-a="rewards">Rewards</button><button data-do="tab" data-a="stats">Stats</button>
+  </nav>
+  <button id="leave" class="alt" data-do="leave" hidden>Leave match</button>
+  <span id="pot" class="num" style="font-weight:600;font-size:17px" hidden></span>
+  <span id="ping" hidden></span>
+  <span class="sp"></span>
+  <span class="purse num"><span class="coin"></span><span id="coins"></span></span>
+  <button class="ic" data-do="mute" id="mute" aria-label="Sound"></button>
+  <button class="ic" data-do="help" aria-label="How to play"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 3.9 2.6c-.9.4-1.2.9-1.2 1.8M12 17h.01"/></svg></button>
+  <button class="chip" id="chip" data-do="tab" data-a="profile" aria-label="Your profile"><span id="chipav"></span><span class="lvl num"><span id="lv"></span><span class="bar"><i id="lvb"></i></span></span></button>
+</header>
+<main id="play">
+  <section id="menu" aria-label="Set up a match">
+    <h1>Rosewood Carrom</h1>
+    <fieldset><legend>Game</legend><div class="pick" id="mModes"></div></fieldset>
+    <fieldset><legend>Players</legend><div class="pick" id="mWho" style="--n:4"></div></fieldset>
+    <fieldset id="fArena"><legend>Arena</legend><div class="pick" id="mArena" style="--n:4"></div></fieldset>
+    <fieldset id="fNames" hidden><legend>Names <button data-do="count" id="count" class="alt" style="min-height:32px;font-size:14px;margin-left:8px"></button></legend><div id="names"></div></fieldset>
+    <label class="chk" id="fPro"><input type="checkbox" id="pro"> Pro aim: no guide line, win half as much again</label>
+    <button class="go" id="start" data-do="start"></button>
+  </section>
+  <section class="side" id="sideA"></section>
+  <section id="stage" aria-label="Carrom board">
+    <div id="wrap"><canvas id="board" tabindex="0" aria-label="Carrom board. Drag back from the striker and release to shoot. Keys: A and D move, left and right arrows aim, hold Space for power."></canvas><div id="replaytag" hidden>Replay</div><div id="net" role="status" hidden></div><div id="toast" role="status"></div></div>
+    <div id="ctl" hidden><label for="slide">Move striker</label><input type="range" id="slide" min="150" max="590" value="370"><button id="hint" class="alt" data-do="hint" hidden>Show me a shot</button><button id="undo" class="alt" data-do="undo" hidden>Undo</button><button id="replay" class="alt" data-do="replay" hidden>Replay</button></div>
+  </section>
+  <section class="side" id="sideB"></section>
+</main>
+<main class="page" id="page" hidden></main>
+<dialog id="dlg" aria-live="polite"><div id="dlgb"></div></dialog>
+<div id="tip" hidden></div>
+<noscript>This game needs JavaScript turned on.</noscript>
+<script src="js/vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
