@@ -1,9 +1,9 @@
 // Your progress, kept in this browser. Copy the backup code on the Profile page to move it to another one.
-import{STR,PUCK,BOARDS,AV,WEEK}from'./data.js';
+import{STR,PUCK,BOARDS,AV,WEEK,TRAILS,SEASON}from'./data.js';
 const KEY='rosewood-carrom-2',MKEY=KEY+'-match';
 export const FRESH=()=>({v:2,coins:500,xp:0,lvl:1,name:'You',av:0,own:{ivory:{l:0,c:0}},st:'ivory',pk:['wood'],puck:'wood',bd:['birch'],board:'birch',
- stat:{played:0,won:0,run:0,best:0,pots:0,queens:0,cups:0,gold:0,onw:0,three:0},rt:1000,rg:0,hist:[],badges:[],trick:{},cup:null,live:null,
- day:{},week:{},mute:false,vol:80,pro:false,seen:false,menu:{mode:'carrom',who:'bot',arena:0,n:2,om:'carrom'},names:['You','Friend','Third','Fourth']});
+ stat:{played:0,won:0,run:0,best:0,pots:0,queens:0,cups:0,gold:0,onw:0,three:0,style:0,rush:0},rt:1000,rg:0,hist:[],badges:[],trick:{},cup:null,live:null,
+ day:{},week:{},mute:false,vol:80,pro:false,cam:true,fx:true,sens:100,tr:['none'],trail:'none',season:{k:'',xp:0,got:0},seen:false,menu:{mode:'carrom',who:'bot',arena:0,n:2,om:'carrom'},names:['You','Friend','Third','Fourth']});
 export const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 export const write=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 // Rebuild a save from anything we are given, keeping only values that make sense.
@@ -11,18 +11,18 @@ export function repair(d){
  const f=FRESH();if(!d||typeof d!=='object')return f;
  const n=(v,x,lo=0,hi=1e9)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):x,s=(v,x)=>typeof v==='string'?v.slice(0,14):x,ids=(a,l,x)=>Array.isArray(a)?[...new Set([x,...a.filter(i=>l.some(q=>q.id===i))])]:[x];
  for(const k of['coins','xp'])f[k]=Math.round(n(d[k],f[k]));f.lvl=Math.round(n(d.lvl,1,1,999));f.rt=Math.round(n(d.rt,1000,100,4000));f.rg=Math.round(n(d.rg,0));f.vol=n(d.vol,80,0,100);
- f.name=s(d.name,'You');f.av=Math.round(n(d.av,0,0,AV.length-1));for(const k of['mute','pro','seen'])f[k]=!!d[k];
+ f.name=s(d.name,'You');f.av=Math.round(n(d.av,0,0,AV.length-1));for(const k of['mute','pro','seen','cam','fx'])if(d[k]!=null)f[k]=!!d[k];f.sens=n(d.sens,100,50,150);f.tr=ids(d.tr,TRAILS,'none');f.trail=f.tr.includes(d.trail)?d.trail:'none';if(typeof d.season?.k==='string')f.season={k:d.season.k.slice(0,7),xp:Math.round(n(d.season.xp,0)),got:Math.round(n(d.season.got,0,0,SEASON.length))};
  for(const q of STR){const o=d.own?.[q.id];if(o)f.own[q.id]={l:Math.round(n(o.l,0,0,4)),c:Math.round(n(o.c,0))}}
  f.st=f.own[d.st]?d.st:'ivory';f.pk=ids(d.pk,PUCK,'wood');f.bd=ids(d.bd,BOARDS,'birch');f.puck=f.pk.includes(d.puck)?d.puck:'wood';f.board=f.bd.includes(d.board)?d.board:'birch';
  for(const k in f.stat)f.stat[k]=Math.round(n(d.stat?.[k],0));
  if(Array.isArray(d.names))f.names=f.names.map((x,i)=>s(d.names[i],x));
- if(d.menu&&typeof d.menu==='object'){const m=d.menu,M=['carrom','free','pool'];f.menu={mode:M.includes(m.mode)?m.mode:'carrom',om:M.includes(m.om)?m.om:'carrom',who:['bot','team','local','practice'].includes(m.who)?m.who:'bot',arena:Math.round(n(m.arena,0,0,3)),n:m.n===4?4:2}}
+ if(d.menu&&typeof d.menu==='object'){const m=d.menu,M=['carrom','free','pool'];f.menu={mode:M.includes(m.mode)?m.mode:'carrom',om:M.includes(m.om)?m.om:'carrom',who:['bot','team','local','rush','practice'].includes(m.who)?m.who:'bot',arena:Math.round(n(m.arena,0,0,3)),n:m.n===4?4:2}}
  if(Array.isArray(d.badges))f.badges=d.badges.filter(x=>typeof x==='string'&&/^\w{1,12}$/.test(x));
  if(d.trick)for(let i=0;i<99;i++)if(d.trick[i])f.trick[i]=Math.round(n(d.trick[i],0,0,3));
  for(const k of['box','spin','gold'])if(typeof d.day?.[k]==='string')f.day[k]=d.day[k].slice(0,10);
  if(typeof d.week?.k==='string'&&Array.isArray(d.week.got)){f.week={k:d.week.k.slice(0,10),got:d.week.got.filter(x=>WEEK.some(w=>w[0]===x))};for(const w of WEEK)f.week[w[0]]=Math.round(n(d.week[w[0]],0))}
  const p2=(a,l)=>Array.from({length:l},(_,i)=>[0,1].map(j=>Math.round(n(a?.[i]?.[j],0))));
- if(Array.isArray(d.hist))f.hist=d.hist.slice(-400).filter(m=>m&&m.L&&Number.isFinite(m.d)).map(m=>{const L={};for(const k of['sh','hit','pot','foul','best','q','bs','bp','ms'])L[k]=Math.round(n(m.L[k],0));
+ if(Array.isArray(d.hist))f.hist=d.hist.slice(-400).filter(m=>m&&m.L&&Number.isFinite(m.d)).map(m=>{const L={};for(const k of['sh','hit','pot','foul','best','q','bs','bp','ms','sty'])L[k]=Math.round(n(m.L[k],0));
   L.pk=[0,1,2,3].map(i=>Math.round(n(m.L.pk?.[i],0)));L.pos=p2(m.L.pos,8);L.pow=p2(m.L.pow,5);L.from=(Array.isArray(m.L.from)?m.L.from:[]).slice(0,30).map(c=>Math.round(n(c,0,0,99)));
   return{d:m.d,k:['bot','team','cup','quick','room'].includes(m.k)?m.k:'bot',m:['carrom','free','pool'].includes(m.m)?m.m:'carrom',a:Math.round(n(m.a,0,0,3)),o:s(m.o,'Player'),av:Math.round(n(m.av,0,0,AV.length-1)),or:Math.round(n(m.or,0,0,4000)),w:m.w?1:0,s:[0,1].map(i=>Math.round(n(m.s?.[i],0))),t:Math.round(n(m.t,0)),rt:Math.round(n(m.rt,0,0,4000)),x:m.x?1:0,L}});
  const c=d.cup;if(c&&Array.isArray(c.p)&&c.p.length===8&&Array.isArray(c.res))f.cup={a:Math.round(n(c.a,0,0,3)),m:['carrom','free','pool'].includes(c.m)?c.m:'carrom',r:Math.round(n(c.r,0,0,3)),out:!!c.out,p:c.p.map(q=>({n:s(q?.n,'Player'),av:Math.round(n(q?.av,0,0,AV.length-1)),ai:Math.round(n(q?.ai,0,0,3))})),res:[0,1,2,3].map(i=>(Array.isArray(c.res[i])?c.res[i]:[]).slice(0,8).map(v=>Math.round(n(v,0,0,7))))};

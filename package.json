@@ -1,6 +1,6 @@
 {
   "name": "rosewood-carrom",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "A carrom game for the web browser, with online play",

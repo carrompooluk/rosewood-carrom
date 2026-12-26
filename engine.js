@@ -33,14 +33,14 @@ export function step(bs,ev){
       if(rv<=0)continue;
       const J=(1+EB)*rv/(1/ma+1/mb);
       a.vx-=J/ma*nx;a.vy-=J/ma*ny;b.vx+=J/mb*nx;b.vy+=J/mb*ny;
-      moving=true;if(ev&&rv>25)ev('hit',rv);
+      moving=true;if(ev&&rv>25)ev('hit',rv,a,b);
     }
   }
   for(let i=bs.length-1;i>=0;i--){
     const b=bs[i],r=rad(b);
     const h=(b.x<r&&b.vx<0)||(b.x>B-r&&b.vx>0),k=(b.y<r&&b.vy<0)||(b.y>B-r&&b.vy>0);
-    if(h){if(ev)ev('wall',Math.abs(b.vx));b.vx*=-EW;b.vy*=.98}
-    if(k){if(ev)ev('wall',Math.abs(b.vy));b.vy*=-EW;b.vx*=.98}
+    if(h){if(ev)ev('wall',Math.abs(b.vx),b);b.vx*=-EW;b.vy*=.98}
+    if(k){if(ev)ev('wall',Math.abs(b.vy),b);b.vy*=-EW;b.vx*=.98}
     b.x=Math.min(B-r,Math.max(r,b.x));b.y=Math.min(B-r,Math.max(r,b.y));
     if((b.x<70||b.x>B-70)&&(b.y<70||b.y>B-70))for(const p of POCK)
       if(Math.hypot(b.x-p[0],b.y-p[1])<PR*.88){bs.splice(i,1);if(ev)ev('pot',b,p);break}
@@ -80,6 +80,14 @@ export function resolve(G){
     else{me.got.push(...P);r.own=P.length}
     if(!G.bodies.length){G.bodies=rack(true);me.got=[];r.msg='Board cleared. Fresh rack!'}
     r.again=true;return r;
+  }
+  if(G.kind==='rush'){ // against the clock: every puck scores, and potting again raises the multiplier
+    r.gain=0;r.again=true;
+    if(G.foul){P.forEach(back);r.msg='Striker potted. Chain lost';G.chain=1}
+    else if(P.length){r.gain=P.reduce((s,k)=>s+VAL[k],0)*G.chain;G.score+=r.gain;G.potted+=P.length;r.own=P.length;r.msg='+'+r.gain;G.chain=Math.min(5,G.chain+1);G.top=Math.max(G.top,G.chain)}
+    else G.chain=1;
+    if(G.bodies.length<5)G.bodies=rack(true);
+    return r;
   }
   if(G.kind==='trick'){
     G.used=(G.used||0)+1;
@@ -191,4 +199,13 @@ export function*think(G,force,perfect){
   if(!best)best={x:nearestFree(bs,C),a:0,p:.7};
   if(perfect)return best;
   return{x:best.x,a:Math.max(-1.45,Math.min(1.45,best.a+gauss()*L.n)),p:Math.min(1,Math.max(.15,best.p*(1+gauss()*L.n*2)))};
+}
+
+// How likely a team is to win from here. Fitted to about 780 simulated matches between equal players.
+export function winChance(G,team){
+  if(G.over>=0)return G.over===team?1:0;
+  const free=G.mode==='free',a=G.teams[team],b=G.teams[1-team],mine=G.seats[G.cur].team===team?1:-1;
+  const x=free?points(a):a.got.length,y=free?points(b):b.got.length,left=(free?160:9)-Math.max(x,y);
+  const v=free?.193*mine+.317*(x-y)/10/Math.sqrt(Math.max(10,left)/18):.06*mine+.345*(x-y)/Math.sqrt(left+1);
+  return 1/(1+Math.exp(-v));
 }

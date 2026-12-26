@@ -1,6 +1,6 @@
 // Match records and the sums behind the Stats page. No page access here, so it can be tested on its own.
 import{X0,X1}from'./engine.js';
-export const newLog=()=>({sh:0,hit:0,pot:0,foul:0,run:0,best:0,q:0,bs:0,bp:0,ms:0,pk:[0,0,0,0],pos:Array(8).fill(0).map(()=>[0,0]),pow:Array(5).fill(0).map(()=>[0,0]),from:[]});
+export const newLog=()=>({sh:0,hit:0,pot:0,foul:0,run:0,best:0,q:0,bs:0,bp:0,ms:0,sty:0,pk:[0,0,0,0],pos:Array(8).fill(0).map(()=>[0,0]),pow:Array(5).fill(0).map(()=>[0,0]),from:[]});
 // one finished shot: r = result, d = details of the shot (only known in full for your own)
 export function logShot(L,r,d){
  if(r.pass){L.run=0;return}
@@ -9,7 +9,7 @@ export function logShot(L,r,d){
  if(!r.again)L.run=0;
  if(!d)return;
  if(d.brk){L.bs++;L.bp+=own}
- L.ms+=d.ms||0;
+ L.ms+=d.ms||0;if(own)L.sty+=d.tags?.length||0;
  const i=Math.min(7,Math.max(0,Math.floor((d.x-X0)/(X1-X0)*8))),j=Math.min(4,Math.floor(d.p*5));
  L.pos[i][0]++;L.pow[j][0]++;if(own){L.pos[i][1]++;L.pow[j][1]++}
  if(own)for(const h of d.pots||[]){L.pk[h.p]++;L.from.push(h.c)}
@@ -21,7 +21,7 @@ export function pick(h,{who='all',mode='all',last=0}={}){
 export function totals(h){
  const t={...newLog(),n:h.length,won:0,dur:0,streak:0,longest:0,quickest:0,clean:0};t.from=Array(100).fill(0);let run=0;
  for(const m of h){const L=m.L;
-  for(const k of['sh','hit','pot','foul','q','bs','bp','ms'])t[k]+=L[k]||0;
+  for(const k of['sh','hit','pot','foul','q','bs','bp','ms','sty'])t[k]+=L[k]||0;
   t.best=Math.max(t.best,L.best);t.dur+=m.t||0;
   L.pk.forEach((v,i)=>t.pk[i]+=v);for(const k of['pos','pow'])L[k].forEach((v,i)=>{t[k][i][0]+=v[0];t[k][i][1]+=v[1]});L.from.forEach(c=>{if(t.from[c]!=null)t.from[c]++});
   if(m.w){t.won++;run++;t.longest=Math.max(t.longest,run);if(!L.foul)t.clean++;if(L.sh&&!m.x&&(!t.quickest||L.sh<t.quickest))t.quickest=L.sh}else run=0}

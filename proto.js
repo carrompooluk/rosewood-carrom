@@ -1,6 +1,6 @@
 // The messages players' browsers send each other. Everything that arrives is checked here before the game uses it.
 import{B,R,rack,newMatch,disc}from'./engine.js';
-import{STR,AV}from'./data.js';
+import{STR,AV,TRAILS}from'./data.js';
 
 const num=(v,lo,hi,d=lo)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;
 const int=(v,lo,hi,d=lo)=>Math.round(num(v,lo,hi,d));
@@ -13,7 +13,7 @@ export const PHRASES=['Nice shot','Unlucky','Good game','Thanks','Wow','Your tur
 
 /* What other players see about you */
 export function cleanCard(d){d=d&&typeof d==='object'?d:{};
- return{name:txt(d.name,14)||'Player',av:int(d.av,0,AV.length-1),st:STR.some(s=>s.id===d.st)?d.st:'ivory',
+ return{name:txt(d.name,14)||'Player',av:int(d.av,0,AV.length-1),st:STR.some(s=>s.id===d.st)?d.st:'ivory',tr:TRAILS.some(s=>s.id===d.tr)?d.tr:'none',
   rt:int(d.rt,100,4000,1000),pl:int(d.pl,0,1e6),w:int(d.w,0,1e6),acc:int(d.acc,0,100),best:int(d.best,0,99)}}
 export function cleanSeat(d){const c=cleanCard(d);c.seat=int(d?.seat,0,3);c.team=int(d?.team,0,1);c.ai=d?.ai==null?null:int(d.ai,0,3);return c}
 
