@@ -73,17 +73,34 @@ export function boardImg(id,px){return memo('b'+id+px,()=>{
  g.restore();
  return c})}
 
+/* A strip of light in the frame and round the pockets */
+export function ledImg(col,px){return memo('led'+col+px,()=>{const c=mk(px),g=c.getContext('2d'),k=px/TOT,O=B+2*FR;g.scale(k,k);g.translate(MG,MG);
+ const lit=(path,w)=>{g.shadowColor=col;g.shadowBlur=26*k;g.strokeStyle=col;g.lineWidth=w*2.2;g.globalAlpha=.55;path();g.stroke();g.stroke();g.shadowBlur=8*k;g.globalAlpha=1;g.strokeStyle='#fff';g.lineWidth=w*.55;path();g.stroke()};
+ lit(()=>{g.beginPath();g.roundRect(FR/2,FR/2,O-FR,O-FR,22)},3);for(const[x,y]of POCK)lit(()=>{g.beginPath();g.arc(x+FR,y+FR,PR+2,0,7)},2.4);return c})}
+
 /* The room behind the board: near-black, lit in the arena's colour */
 export function backdrop(i){
  const A=ARENA[i]||ARENA[0],c=document.getElementById('cloth'),w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,1.5);
  document.documentElement.style.setProperty('--g',A.g);
- c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);g.fillStyle='#0e1013';g.fillRect(0,0,w,h);
- const glow=(x,y,r,a)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,A.g+a);q.addColorStop(.5,A.g+'1f');q.addColorStop(1,A.g+'00');g.fillStyle=q;g.fillRect(0,0,w,h)};
- glow(w*.68,h*.46,Math.max(w,h)*.62,'70');glow(w*.02,h*1.05,Math.max(w,h)*.45,'38');
- g.save();g.translate(w*.68,h*.5);g.strokeStyle='#ffffff';const R=Math.max(w,h)*.62;
- for(let k=0;k<5;k++){g.globalAlpha=.05-.007*k;g.lineWidth=1;g.beginPath();g.arc(0,0,R*(.62+k*.13),0,7);g.stroke()}
- g.globalAlpha=.035;for(let k=0;k<48;k++){g.save();g.rotate(k*Math.PI/24);g.beginPath();g.moveTo(0,-R*.64);g.quadraticCurveTo(R*.03,-R*.8,0,-R*.98);g.quadraticCurveTo(-R*.03,-R*.8,0,-R*.64);g.stroke();g.restore()}g.restore();
- const v=g.createRadialGradient(w/2,h/2,h*.35,w/2,h/2,Math.max(w,h)*.8);v.addColorStop(0,'#0000');v.addColorStop(1,'#000000b8');g.fillStyle=v;g.fillRect(0,0,w,h);
+ c.width=w*d;c.height=h*d;const g=c.getContext('2d');g.scale(d,d);
+ const hz=h*.36,cx=w*.56;let q=g.createLinearGradient(0,0,0,hz);q.addColorStop(0,'#07080a');q.addColorStop(1,'#15171c');g.fillStyle=q;g.fillRect(0,0,w,hz);
+ const glow=(x,y,r,col,a)=>{const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,col+a);v.addColorStop(1,col+'00');g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2)};
+ glow(cx,hz,w*.55,A.g,'80');
+ // far wall, by arena
+ g.fillStyle='#0a0b0eb8';const u=Math.max(70,w/14);
+ const arch=(x,y,W,H,p)=>{g.beginPath();g.moveTo(x,y);g.lineTo(x,y-H*.55);p?(g.quadraticCurveTo(x,y-H*.8,x+W/2,y-H),g.quadraticCurveTo(x+W,y-H*.8,x+W,y-H*.55)):g.arc(x+W/2,y-H*.55,W/2,Math.PI,0);g.lineTo(x+W,y);g.closePath()};
+ if(i===1){let x=0,n=3;const rn=()=>(n=(n*16807)%2147483647)/2147483647;while(x<w){const W=u*(.5+rn()*.7),H=hz*(.18+rn()*.42);g.fillStyle='#0a0b0ed0';g.fillRect(x,hz-H,W-3,H);for(let a=8;a<W-12;a+=13)for(let b=10;b<H-8;b+=15)if(rn()>.62){g.fillStyle='#ffd99a';g.globalAlpha=.25+rn()*.5;g.fillRect(x+a,hz-H+b,5,6);g.globalAlpha=1}x+=W}
+  for(const[kx,ky,z]of[[.14,.13,26],[.33,.07,16],[.9,.1,22]]){g.save();g.translate(w*kx,h*ky);g.rotate(.4);g.globalAlpha=.8;g.fillStyle=A.m2;g.beginPath();g.moveTo(0,-z);g.lineTo(z*.8,0);g.lineTo(0,z);g.lineTo(-z*.8,0);g.fill();g.strokeStyle='#fff6';g.beginPath();g.moveTo(0,z);g.quadraticCurveTo(z,z*3,-z,z*5);g.stroke();g.restore();g.globalAlpha=1}}
+ else{for(let x=-u*.2;x<w;x+=u*1.35){g.fillStyle='#07080bd8';arch(x,hz,u*1.1,hz*(i===3?.86:.7),i!==0);g.fill();q=g.createLinearGradient(0,hz*.3,0,hz);q.addColorStop(0,A.g+'08');q.addColorStop(1,A.g+'70');g.fillStyle=q;arch(x+u*.16,hz,u*.78,hz*(i===3?.7:.55),i!==0);g.fill()}}
+ // hanging lights
+ const lamp=(x,y,r)=>{g.strokeStyle='#ffffff26';g.lineWidth=1;g.beginPath();g.moveTo(x,0);g.lineTo(x,y);g.stroke();glow(x,y,r*9,i===3?'#dfe8ff':'#ffc27a','66');g.fillStyle='#fff4dc';g.beginPath();i===2?g.ellipse(x,y,r*.8,r*1.15,0,0,7):g.arc(x,y,r*.7,0,7);g.fill()};
+ for(let k=0;k<9;k++)lamp(w*(.06+k*.11),h*(.05+.075*Math.abs(Math.sin(k*2.1+i))),i===2?11:7);
+ // floor, with the light pooling under the table
+ q=g.createLinearGradient(0,hz,0,h);q.addColorStop(0,'#1a1c22');q.addColorStop(1,'#08090b');g.fillStyle=q;g.fillRect(0,hz,w,h-hz);
+ g.save();g.beginPath();g.rect(0,hz,w,h-hz);g.clip();g.strokeStyle='#ffffff0b';g.lineWidth=1;for(let k=-16;k<=16;k++){g.beginPath();g.moveTo(cx+k*w*.045,hz);g.lineTo(cx+k*w*.22,h);g.stroke()}for(let k=1;k<9;k++){const y=hz+(h-hz)*(k/8.5)**2;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+ g.translate(cx,h*.72);g.scale(1,.5);glow(0,0,w*.52,A.g,'73');g.restore();
+ q=g.createLinearGradient(0,hz-26,0,hz+26);q.addColorStop(0,'#0000');q.addColorStop(.5,A.g+'59');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,hz-26,w,52);
+ const v=g.createRadialGradient(w/2,h/2,h*.4,w/2,h/2,Math.max(w,h)*.78);v.addColorStop(0,'#0000');v.addColorStop(1,'#000000c8');g.fillStyle=v;g.fillRect(0,0,w,h);
  const n=g.getImageData(0,0,c.width,c.height),p=n.data;for(let k=0;k<p.length;k+=4){const r=(Math.random()-.5)*5;p[k]+=r;p[k+1]+=r;p[k+2]+=r}g.putImageData(n,0,0)} // fine grain stops the gradients banding
 
 /* Small scenes for the arena cards */

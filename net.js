@@ -2,7 +2,7 @@
 // One player hosts the room and passes messages on; the others join with its five-letter code.
 import{BROKER}from'./config.js';
 import{newCode}from'./proto.js';
-const PRE='rosewood-carrom-2-',wait=ms=>new Promise(r=>setTimeout(r,ms));
+const PRE='rosewood-carrom-3-',wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function open(id){return new Promise((ok,no)=>{
  if(!globalThis.Peer||!globalThis.RTCPeerConnection)return no('browser-incompatible');

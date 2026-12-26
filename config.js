@@ -1,5 +1,5 @@
 // Settings you may want to change later.
-export const VERSION='0.3.1';
+export const VERSION='0.4.0';
 
 // Where players' browsers find each other. {} uses the free public PeerJS service, which is fine for testing.
 // Before a public launch, run your own (see README) and fill in: {host:'play.example.com',port:443,path:'/',secure:true}

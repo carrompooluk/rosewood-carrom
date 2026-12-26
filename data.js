@@ -47,3 +47,4 @@ export const BADGES=[ // id, name, how, test(S)
  ['cup','Cup winner','Win a cup',s=>s.stat.cups>=1],['gold','Golden touch','Pot the golden shot',s=>s.stat.gold>=1],['trick','Trickster','Solve 12 trick shots',s=>Object.values(s.trick).filter(Boolean).length>=12],
  ['style','Showman','Earn 50 style shots',s=>s.stat.style>=50],['rush','Quick hands','Score 600 in Rush',s=>s.stat.rush>=600],
  ['palace','Palace guest','Win in the Palace hall',s=>s.hist.some(m=>m.w&&!m.x&&m.a===3&&['bot','team','cup'].includes(m.k))]];
+export const LOGIN=[{n:100},{n:150},{c:1},{n:250},{k:0},{n:400},{k:2}]; // seven days of rewards; k = chest

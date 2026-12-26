@@ -30,5 +30,5 @@ export function cleanStart(d){
  if(!d||!Array.isArray(d.seats)||![2,4].includes(d.seats.length))return null;
  const G=newMatch({kind:'net',mode:['carrom','free','pool'].includes(d.mode)?d.mode:'carrom',arena:int(d.arena,0,3),quick:!!d.quick,seats:d.seats.map(cleanSeat)});
  return applySlim(G,d.s)?G:null}
-export function cleanShot(d){return[d?.x,d?.a,d?.p].every(Number.isFinite)?{x:num(d.x,150,590),a:num(d.a,-1.5,1.5),p:num(d.p,0,1)}:null}
+export function cleanShot(d){return[d?.x,d?.a,d?.p].every(Number.isFinite)?{x:num(d.x,150,590),a:num(d.a,-3.1416,3.1416),p:num(d.p,0,1)}:null}
 export function cleanResult(d){d=d||{};return{msg:txt(d.msg,70),own:int(d.own,0,19),queen:!!d.queen,win:int(d.win,-1,1,-1),again:!!d.again,foul:!!d.foul,pass:!!d.pass}}

@@ -163,7 +163,7 @@ export function*think(G,force,perfect){
       const gx=t.x-dx*(R+SR),gy=t.y-dy*(R+SR);
       if(gx<SR||gx>B-SR||gy<SR||gy>B-SR)continue;
       for(let x=X0;x<=X1;x+=40){
-        let ex=gx-x,ey=gy-BY;const E=Math.hypot(ex,ey);if(E<8||ey>-6)continue;ex/=E;ey/=E;
+        let ex=gx-x,ey=gy-BY;const E=Math.hypot(ex,ey);if(E<8)continue;ex/=E;ey/=E;
         const cut=ex*dx+ey*dy;if(cut<.2||!clearAt(bs,x))continue;
         let bl=0;
         for(const o of bs){if(o===t)continue;
@@ -176,7 +176,7 @@ export function*think(G,force,perfect){
   cs.sort((a,b)=>b.s-a.s);
   const list=[];
   for(const c of cs.slice(0,L.k)){const need=Math.sqrt(2*FRIC*c.e*1.6)/V;for(const m of[1.05,1.6])list.push({x:c.x,a:c.a,p:Math.min(1,Math.max(.22,need*m))})}
-  for(let i=0;i<L.r;i++)list.push({x:X0+Math.random()*(X1-X0),a:(Math.random()-.5)*2.7,p:.4+Math.random()*.6});
+  for(let i=0;i<L.r;i++)list.push({x:X0+Math.random()*(X1-X0),a:(Math.random()-.5)*(Math.random()<.8?2.7:6.2),p:.4+Math.random()*.6});
   let best=null;
   for(const c of list){
     if(!clearAt(bs,c.x))continue;
@@ -198,7 +198,7 @@ export function*think(G,force,perfect){
   }
   if(!best)best={x:nearestFree(bs,C),a:0,p:.7};
   if(perfect)return best;
-  return{x:best.x,a:Math.max(-1.45,Math.min(1.45,best.a+gauss()*L.n)),p:Math.min(1,Math.max(.15,best.p*(1+gauss()*L.n*2)))};
+  return{x:best.x,a:best.a+gauss()*L.n,p:Math.min(1,Math.max(.15,best.p*(1+gauss()*L.n*2)))};
 }
 
 // How likely a team is to win from here. Fitted to about 780 simulated matches between equal players.
