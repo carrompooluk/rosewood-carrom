@@ -1,10 +1,10 @@
 // Your progress, kept in this browser. Copy the backup code on the Profile page to move it to another one.
-import{STR,PUCK,BOARDS,WEEK,TRAILS,SEASON}from'./data.js';
-import{cleanAv,randomFace}from'./avatar.js';
+import{STR,PUCK,BOARDS,WEEK,TRAILS,SEASON,POTS,WEAR}from'./data.js';
+import{cleanAv,randomFace,encode,decode,codeOf}from'./avatar.js';
 const KEY='rosewood-carrom-2',MKEY=KEY+'-match';
 export const FRESH=()=>({v:2,coins:500,xp:0,lvl:1,name:'You',av:0,own:{ivory:{l:0,c:0}},st:'ivory',pk:['wood'],puck:'wood',bd:['birch'],board:'birch',
  stat:{played:0,won:0,run:0,best:0,pots:0,queens:0,cups:0,gold:0,onw:0,three:0,style:0,rush:0},rt:1500,rg:0,rk:2,sr:'',srp:null,hist:[],badges:[],trick:{},cup:null,live:null,
- day:{},week:{},chests:[],tier:0,prize:null,login:{d:'',n:0},assist:1,mute:false,vol:80,pro:false,cam:true,fx:true,sens:100,tr:['none'],trail:'none',season:{k:'',xp:0,got:0},seen:false,menu:{mode:'carrom',who:'bot',arena:0,n:2,om:'carrom'},names:['You','Friend','Third','Fourth']});
+ day:{},week:{},chests:[],tier:0,prize:null,login:{d:'',n:0},assist:1,mute:false,vol:80,pro:false,cam:true,fx:true,sens:100,tr:['none'],trail:'none',pe:['spark'],pot:'spark',aw:[],season:{k:'',xp:0,got:0},seen:false,menu:{mode:'carrom',who:'bot',arena:0,n:2,om:'carrom'},names:['You','Friend','Third','Fourth']});
 export const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 export const write=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}};
 // Rebuild a save from anything we are given, keeping only values that make sense.
@@ -14,7 +14,8 @@ export function repair(d){
  for(const k of['coins','xp'])f[k]=Math.round(n(d[k],f[k]));f.lvl=Math.round(n(d.lvl,1,1,999));const up=d.rk===2?0:500;f.rt=Math.round(n(d.rt+up,1500,100,4000));if(typeof d.sr==='string')f.sr=d.sr.slice(0,7);if(d.srp&&typeof d.srp.rank==='string')f.srp={rank:d.srp.rank.slice(0,20),tier:Math.round(n(d.srp.tier,0,0,6))};f.rg=Math.round(n(d.rg,0));f.vol=n(d.vol,80,0,100);
  f.name=s(d.name,'You');f.av=cleanAv(d.av);for(const k of['mute','pro','seen','cam','fx'])if(d[k]!=null)f[k]=!!d[k];f.sens=n(d.sens,100,50,150);f.assist=Math.round(n(d.assist,1,0,2));f.tier=Math.round(n(d.tier,0,0,4));if(typeof d.login?.d==='string')f.login={d:d.login.d.slice(0,10),n:Math.round(n(d.login.n,0))};
  // chests used to be lost if the win screen was closed, so anyone who has won before gets one back
- f.chests=Array.isArray(d.chests)?d.chests.slice(0,99).map(x=>Math.round(n(x,0,0,3))):d.stat?.won>0?[1]:[];if(d.prize&&Number.isFinite(d.prize.rank))f.prize={rank:Math.round(n(d.prize.rank,20,1,20)),tier:Math.round(n(d.prize.tier,0,0,4)),coins:Math.round(n(d.prize.coins,0,0,9999)),chest:Math.round(n(d.prize.chest,-1,-1,3)),next:Math.round(n(d.prize.next,0,0,4))};f.tr=ids(d.tr,TRAILS,'none');f.trail=f.tr.includes(d.trail)?d.trail:'none';if(typeof d.season?.k==='string')f.season={k:d.season.k.slice(0,7),xp:Math.round(n(d.season.xp,0)),got:Math.round(n(d.season.got,0,0,SEASON.length))};
+ f.chests=Array.isArray(d.chests)?d.chests.slice(0,99).map(x=>Math.round(n(x,0,0,3))):d.stat?.won>0?[1]:[];if(d.prize&&Number.isFinite(d.prize.rank))f.prize={rank:Math.round(n(d.prize.rank,20,1,20)),tier:Math.round(n(d.prize.tier,0,0,4)),coins:Math.round(n(d.prize.coins,0,0,9999)),chest:Math.round(n(d.prize.chest,-1,-1,3)),next:Math.round(n(d.prize.next,0,0,4))};f.tr=ids(d.tr,TRAILS,'none');f.trail=f.tr.includes(d.trail)?d.trail:'none';f.pe=ids(d.pe,POTS,'spark');f.pot=f.pe.includes(d.pot)?d.pot:'spark';f.aw=ids(d.aw,WEAR,'').slice(1);
+ const lk=WEAR.filter(w=>!f.aw.includes(w.id)&&decode(codeOf(f.av))[w.p]===w.i);if(lk.length)f.av=encode({...decode(codeOf(f.av)),...Object.fromEntries(lk.map(w=>[w.p,0]))});if(typeof d.season?.k==='string')f.season={k:d.season.k.slice(0,7),xp:Math.round(n(d.season.xp,0)),got:Math.round(n(d.season.got,0,0,SEASON.length))};
  for(const q of STR){const o=d.own?.[q.id];if(o)f.own[q.id]={l:Math.round(n(o.l,0,0,4)),c:Math.round(n(o.c,0))}}
  f.st=f.own[d.st]?d.st:'ivory';f.pk=ids(d.pk,PUCK,'wood');f.bd=ids(d.bd,BOARDS,'birch');f.puck=f.pk.includes(d.puck)?d.puck:'wood';f.board=f.bd.includes(d.board)?d.board:'birch';
  for(const k in f.stat)f.stat[k]=Math.round(n(d.stat?.[k],0));

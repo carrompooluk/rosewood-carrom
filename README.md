@@ -39,6 +39,12 @@ Nickname, character, optional username and scrambled password (PBKDF2), match re
 | `social.js`, `pages.js`, `hud.js`, `statsview.js` | Menu pages, match panels and stats |
 | `rank.js`, `avatar.js`, `chests.js`, `reveal.js`, `weekly.js`, `progress.js` | Ranks, characters, chests, weekly league, levels |
 | `data.js`, `puzzles.js`, `config.js` | Things to win and buy, trick shots, settings |
+| `shop.js`, `looks.js` | The shop, the strikers page and the character builder |
+| `fancy.js`, `effects.js` | Artwork for the special items, and everything that moves: trails, pot effects, glows |
+
+## Adding an item
+
+Everything players can own is listed in `data.js`. Each item has a rarity (`r`, from 0 Common to 4 Mythic) and either a price in coins (`$`) or a goal to reach (`how`). Special artwork goes in `fancy.js` under the same name. `npm test` checks that every item can be drawn and can be bought or won.
 
 ## Changing the version
 
