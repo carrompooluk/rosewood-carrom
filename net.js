@@ -3,7 +3,7 @@
 import{BROKER}from'./config.js';
 import{newCode}from'./proto.js';
 import{Room}from'./room.js';
-const PRE='rosewood-carrom-4-',wait=ms=>new Promise(r=>setTimeout(r,ms));
+const PRE='rosewood-carrom-5-',wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 function open(id){return new Promise((ok,no)=>{
  if(!globalThis.Peer||!globalThis.RTCPeerConnection)return no('browser-incompatible');

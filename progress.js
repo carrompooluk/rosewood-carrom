@@ -21,10 +21,10 @@ export const levelGift=l=>({coins:100+Math.min(20,l)*20,chest:l%10===0?3:l%5===0
 export function giveCard(r){const s=one(STR.filter(s=>s.r===r)),n=r>1?1:rnd(1,3),o=S.own[s.id];if(o){o.c+=n;return{s,n,fresh:false}}S.own[s.id]={l:0,c:n-1};return{s,n,fresh:true}}
 export const roll=b=>{const x=Math.random()*100;return x<3+b*3?3:x<14+b*6?2:x<45+b*8?1:0};
 export function badges(){const got=BADGES.filter(b=>!S.badges.includes(b[0])&&b[3](S));for(const b of got){S.badges.push(b[0]);S.coins+=200}return got}
-export const card=()=>{const t=totals(S.hist);return{name:S.name||'You',av:S.av,st:S.st,tr:S.trail,rt:S.rt,gm:S.rg,lvl:S.lvl,pl:S.stat.played,w:S.stat.won,acc:pct(t.hit,t.sh),best:t.best}};
+export const card=()=>{const t=totals(S.hist);return{name:S.name||'You',av:S.av,st:S.st,tr:S.trail,pe:S.pot,rt:S.rt,gm:S.rg,lvl:S.lvl,pl:S.stat.played,w:S.stat.won,acc:pct(t.hit,t.sh),best:t.best}};
 
 export const cupFee=a=>ARENA[a].fee*2,cupPrize=a=>ARENA[a].fee*12;
 export const starHtml=n=>`<span class="stars" role="img" aria-label="${n} of 3 stars">${[1,2,3].map(i=>i<=n?'★':'<s>★</s>').join('')}</span>`;
 export const cardHtml=(c)=>`<canvas data-st="${c.s.id}" data-z="76"></canvas><b>${c.s.n}</b><br><span class="mini">${c.fresh?'New striker!':'+'+c.n+' card'+(c.n>1?'s':'')}</span>`;
 export const coinHtml=n=>`<span class="coin" style="width:52px;height:52px;margin:12px"></span><br><b>+${fmt(n)}</b><br><span class="mini">coins</span>`;
-export const trailSvg=t=>`<svg class="trail" viewBox="0 0 78 44" aria-hidden="true">${t.c.length?t.c.map((c,i)=>`<path d="M${4+i*5} ${32-i*3}Q36 ${34-i*5} 60 ${18+i}" stroke="${c}" stroke-width="${9-i*2.5}" stroke-linecap="round" fill="none" opacity="${.45+i*.2}"/>`).join(''):''}<circle cx="62" cy="17" r="11" fill="#f5f6f8"/><circle cx="62" cy="17" r="5" fill="none" stroke="#d93416" stroke-width="2.500"/></svg>`;
+export const trailSvg=t=>`<svg class="trail" viewBox="0 0 78 44" aria-hidden="true">${t.c.length?t.c.map((c,i)=>`<path d="M${4+i*5} ${32-i*3}Q36 ${34-i*5} 60 ${18+i}" stroke="${c}" stroke-width="${Math.max(2,9-i*2.5)}" stroke-linecap="round" fill="none" opacity="${.45+i*.2}"/>`).join(''):''}<circle cx="62" cy="17" r="11" fill="#f5f6f8"/><circle cx="62" cy="17" r="5" fill="none" stroke="#d93416" stroke-width="2.500"/></svg>`;

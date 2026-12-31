@@ -1,7 +1,8 @@
 // The pages about people: Online, Leaders, your profile and other players.
 import{MODES}from'./data.js';
 import{S}from'./store.js';
-import{avatar,PARTS,encode,decode,codeOf,randomFace}from'./avatar.js';
+import{avatar}from'./avatar.js';
+import{builder,lookActs}from'./looks.js';
 import{TIERS as RANKS,PLACEMENTS,rankOf,badge,titleOf,TITLES}from'./rank.js';
 import{srv,signedIn,api,refresh,signUp,signIn,signOut,erase,touch}from'./online.js';
 import{standings,prizeFor,weekGone,TIERS}from'./weekly.js';
@@ -10,7 +11,7 @@ import{ONLINE_PRIZE,VERSION}from'./config.js';
 import{esc,fmt,week,need,levelGift}from'./progress.js';
 
 let N,busy,seek,hooks; // the online room, handed over each time a page is drawn
-const V={board:'',rows:{},err:'',part:'hair'};
+const V={board:'',rows:{},err:''};
 const modeName=m=>MODES.find(x=>x[0]===m)[1],plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
 export function socialHtml(t,c){({N,busy,seek}=c);return t==='online'?onlinePage():t==='leaders'?leadersPage():profilePage()}
 export const isSocial=t=>['online','leaders','profile'].includes(t);
@@ -67,8 +68,6 @@ function league(top){const w=week(),f=weekGone(),rows=standings(w.k,S.tier,{n:S.
  <div class="stack2"><div class="card"><h3>How it works</h3><p class="mini">Every match you win earns points, against the computer too: 30 or more, 45 for a ranked win, 40 in a cup. Style shots, Rush and trick shots add more. The top five move up a league on Monday, and the bottom five move down.</p><div class="steps">${TIERS.map((n,i)=>`<span class="${i===S.tier?'now':i<S.tier?'past':''}">${n}</span>`).join('')}</div><p class="mini">Your rivals in this league are computer players, so there is always a race on.${srv.url?' The other tabs are real people.':''}</p></div></div></div>`}
 
 /* ---------- Your profile ---------- */
-function builder(){const o=decode(codeOf(S.av)),p=PARTS.find(x=>x.k===V.part);
- return`<div class="card looks"><div class="lookside"><div class="lookbig">${avatar(S.av)}</div><button class="alt" data-do="surprise">Surprise me</button></div><div><h3>Your character</h3><div class="parts">${PARTS.map(x=>`<button data-do="part" data-a="${x.k}" aria-pressed="${x.k===p.k}">${x.n}</button>`).join('')}</div><div class="opts${p.colour?' sw':''}">${p.v.map((v,i)=>`<button data-do="look" data-a="${i}" aria-pressed="${o[p.k]===i}" aria-label="${p.n} ${i+1}">${p.colour?`<i style="background:${v}"></i>`:avatar(encode({...o,[p.k]:i}))}</button>`).join('')}</div></div></div>`}
 function levelCard(){const nx=TITLES.find(t=>t[0]>S.lvl);return`<div class="card"><div class="row"><h3>Level ${S.lvl}, ${titleOf(S.lvl)}</h3><span class="mini">${fmt(need(S.lvl)-S.xp)} experience to level ${S.lvl+1}</span></div><span class="bar tall"><i style="width:${S.xp/need(S.lvl)*100}%"></i></span><div class="road">${[1,2,3,4,5].map(i=>{const l=S.lvl+i,g=levelGift(l);return`<div><span>Level ${l}</span>${g.chest>=0?chestSvg(g.chest):'<span class="coin"></span>'}<b>${g.chest>=0?CHEST[g.chest].n:fmt(g.coins)}</b></div>`}).join('')}</div>${nx?`<span class="mini">Reach level ${nx[0]} to be called ${nx[1]}.</span>`:''}</div>`}
 function accountCard(){if(!srv.url)return'';const m=srv.me;
  if(!m)return`<div class="card"><h3>Online account</h3><p>Play ranked matches, join the world leaderboards and keep your progress safe.</p><div class="btns"><button class="go" data-do="tab" data-a="online">Create one</button><button class="alt" data-do="signinbox">Sign in</button></div></div>`;
@@ -85,7 +84,7 @@ async function run(f){const b=document.getElementById('formgo'),e=document.getEl
 export function social(h){hooks=h;const{show,dialog,shut,toast,save}=h;
  const ACT={
  board(a){V.board=a;V.err='';if(a!=='league')load(a);show('leaders')},
- part(a){V.part=a;show('profile',1)},look(a){S.av=encode({...decode(codeOf(S.av)),[V.part]:+a});save();show('profile',1)},surprise(){S.av=randomFace();save();show('profile',1)},looks(){show('profile')},
+ ...lookActs(h),looks(){show('profile')},
  signup(){h.busy('Creating your player');signUp().then(()=>{h.busy('');h.joined()},e=>{h.busy('');dialog(`<h2>That did not work</h2><p>${esc(e.message)}</p><button class="go" data-do="close">Okay</button>`)})},
  signinbox(){dialog(form('Sign in','Your saved progress will replace what is in this browser.',field('user','Username','text','username')+field('pw','Password','password','current-password'),'signin','Sign in'))},
  signin(){run(async()=>{await signIn(val('user'),val('pw'));shut();save();show('online');toast('Welcome back, '+S.name)})},

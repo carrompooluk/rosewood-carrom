@@ -35,6 +35,7 @@ export class Room{
  message(pid,d){
   const p=this.players.find(p=>p.pid===pid);if(!p||!d||typeof d.t!=='string')return;const G=this.G;
   if(d.t==='bye'){p.quit=true;return this.leave(pid)}
+  if(d.t==='wear'){const pe=p.c.pe=cleanCard({pe:d.pe}).pe;if(p.i!=null&&G?.seats[p.i]?.ai===null){G.seats[p.i].pe=pe;this.tell({t:'wear',i:p.i,pe},pid)}return}
   if(this.state==='lobby'&&!this.quick&&p===this.players[0]){
    if(d.t==='opt'){if(MODES.includes(d.mode))this.mode=d.mode;if((d.size===2||d.size===4)&&this.players.length<=d.size)this.size=d.size;if(d.mix)this.mix=(this.mix+1)%12;return this.lobby()}
    if(d.t==='go')return this.start()}
