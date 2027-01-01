@@ -2,13 +2,13 @@
 // Strikers are drawn on a disc of radius 1; boards on their own 740-unit field.
 import{B,C}from'./engine.js';
 const T=Math.PI*2;
-const seeded=s=>()=>(s=(s*16807)%2147483647)/2147483647;
-const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,T);g.fillStyle=c;g.fill()};
-const poly=(g,p,c)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill()};
-const rad=(g,x,y,a,b,...s)=>{const q=g.createRadialGradient(x,y,a,x,y,b);s.forEach((c,i)=>q.addColorStop(i/(s.length-1),c));return q};
-const lin=(g,a,b,c,d,...s)=>{const q=g.createLinearGradient(a,b,c,d);s.forEach((x,i)=>q.addColorStop(i/(s.length-1),x));return q};
-const spin=(g,n,f)=>{for(let i=0;i<n;i++){g.save();g.rotate(i*T/n);f(i);g.restore()}};
-const petal=(g,r0,r1,w,c,line)=>{g.beginPath();g.moveTo(0,-r0);g.bezierCurveTo(w,-r0-(r1-r0)*.35,w*.8,-r0-(r1-r0)*.75,0,-r1);g.bezierCurveTo(-w*.8,-r0-(r1-r0)*.75,-w,-r0-(r1-r0)*.35,0,-r0);g.fillStyle=c;g.fill();if(line){g.strokeStyle=line;g.lineWidth=.014;g.stroke()}};
+export const seeded=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+export const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,T);g.fillStyle=c;g.fill()};
+export const poly=(g,p,c)=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill()};
+export const rad=(g,x,y,a,b,...s)=>{const q=g.createRadialGradient(x,y,a,x,y,b);s.forEach((c,i)=>q.addColorStop(i/(s.length-1),c));return q};
+export const lin=(g,a,b,c,d,...s)=>{const q=g.createLinearGradient(a,b,c,d);s.forEach((x,i)=>q.addColorStop(i/(s.length-1),x));return q};
+export const spin=(g,n,f)=>{for(let i=0;i<n;i++){g.save();g.rotate(i*T/n);f(i);g.restore()}};
+export const petal=(g,r0,r1,w,c,line)=>{g.beginPath();g.moveTo(0,-r0);g.bezierCurveTo(w,-r0-(r1-r0)*.35,w*.8,-r0-(r1-r0)*.75,0,-r1);g.bezierCurveTo(-w*.8,-r0-(r1-r0)*.75,-w,-r0-(r1-r0)*.35,0,-r0);g.fillStyle=c;g.fill();if(line){g.strokeStyle=line;g.lineWidth=.014;g.stroke()}};
 
 const koi=(g,a,b,c)=>{g.beginPath();g.moveTo(-.5,.06);g.bezierCurveTo(-.42,-.42,.22,-.56,.5,-.2);g.bezierCurveTo(.2,-.3,-.12,-.18,-.24,.12);g.bezierCurveTo(-.3,.26,-.46,.26,-.5,.06);g.fillStyle=a;g.fill();
  g.beginPath();g.moveTo(.42,-.26);g.quadraticCurveTo(.66,-.32,.72,-.1);g.quadraticCurveTo(.6,-.16,.52,-.12);g.quadraticCurveTo(.6,.02,.52,.12);g.quadraticCurveTo(.42,-.06,.42,-.26);g.fillStyle=b;g.fill();
@@ -59,7 +59,7 @@ export const PIECE={
 };
 
 /* ---------- Boards ---------- */
-const four=(g,f)=>{for(let s=0;s<4;s++){g.save();g.translate(C,C);g.rotate(s*Math.PI/2);g.translate(-C,-C);f(s);g.restore()}};
+export const four=(g,f)=>{for(let s=0;s<4;s++){g.save();g.translate(C,C);g.rotate(s*Math.PI/2);g.translate(-C,-C);f(s);g.restore()}};
 const flower=(g,x,y,r,a,c,d)=>{g.save();g.translate(x,y);g.rotate(a);g.scale(r,r);spin(g,5,()=>{g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.62,-.35,.5,-1,.1,-.95);g.lineTo(0,-.82);g.lineTo(-.1,-.95);g.bezierCurveTo(-.5,-1,-.62,-.35,0,0);g.fillStyle=c;g.fill()});dot(g,0,0,.2,d);g.restore()};
 export const FIELD={
  sakura(g){const r=seeded(9);for(const s of[0,2]){g.save();g.translate(C,C);g.rotate(s*Math.PI/2);g.translate(-C,-C);g.strokeStyle='#6b3a3acc';g.lineCap='round';const br=[[[0,250],[90,210],[170,250],[300,170],13],[[120,222],[170,150],[210,140],[262,92],7],[[200,226],[240,262],[300,262],[350,300],6],[[40,232],[70,300],[60,340],[104,398],7]];for(const[a,b,c,d,w]of br){g.lineWidth=w;g.beginPath();g.moveTo(...a);g.bezierCurveTo(...b,...c,...d);g.stroke()}for(const[x,y]of[[300,170],[262,92],[350,300],[104,398],[228,196],[176,158],[80,330],[285,264],[150,232],[240,118],[60,248],[320,280]]){flower(g,x+r()*14-7,y+r()*14-7,15+r()*9,r()*6,r()>.5?'#ff9fc2':'#ffc4da','#c2185b');}g.restore()}for(let i=0;i<34;i++){g.save();g.translate(r()*B,r()*B);g.rotate(r()*6);g.beginPath();g.ellipse(0,0,7,4,0,0,T);g.fillStyle='#ff9fc288';g.fill();g.restore()}},
