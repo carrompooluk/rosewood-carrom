@@ -2,6 +2,7 @@
 import{B,C,PC,PR,BY,X0,X1,POCK}from'./engine.js';
 import{ARENA,BOARDS}from'./data.js';
 import{STRIKE,PIECE,FIELD,RIM}from'./fancy.js';
+import'./luxe.js';
 
 export{avatar}from'./avatar.js';
 export const mk=(w,h=w)=>{const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c};

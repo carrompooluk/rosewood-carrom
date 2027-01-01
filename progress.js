@@ -11,7 +11,7 @@ export const week=()=>{const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7
  if(S.week.k!==k){if(S.week.k&&S.week.pts>0){S.prize=settle(S.week,S.tier,{n:S.name,av:S.av});S.tier=S.prize.next}S.week={k,pots:0,wins:0,queens:0,pts:0,got:[]}}return S.week};
 export const addPts=n=>{const w=week();w.pts=Math.max(0,(w.pts||0)+n)};
 export const need=l=>150+l*90,sdef=id=>STR.find(s=>s.id===id)||STR[0],slv=id=>S.own[id]?.l||0;
-export const stats=id=>{const s=sdef(id),l=slv(id);return{f:s.f+l*.6,a:s.a+l*.6,t:s.t+l*.6}};
+export const stats=id=>{const s=sdef(id),l=slv(id);if(s.buy)return STR.filter(x=>!x.buy&&S.own[x.id]).map(x=>stats(x.id)).sort((a,b)=>b.f+b.a+b.t-a.f-a.a-a.t)[0];return{f:s.f+l*.6,a:s.a+l*.6,t:s.t+l*.6}};
 export const month=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)};
 export function season(){const k=month();if(S.season.k!==k)S.season={k,xp:0,got:0};return S.season}
 export const tierOf=()=>Math.min(SEASON.length,Math.floor(season().xp/TIER));

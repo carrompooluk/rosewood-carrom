@@ -20,8 +20,10 @@ export const STR=[ // id, name, rarity, force, aim, time, colours, pattern, peta
  ['lotus','Night lotus',1,4,6,4,['#f27ab4','#6b1f5c','#ffc93c']],['honey','Honeycomb',1,5,5,4,['#ffd75c','#a85c04','#7a3c00']],
  ['koi','Twin koi',2,5,7,5,['#6fe0e6','#0a3560','#ff8a2a']],['storm','Thunderhead',2,8,5,5,['#a9b9e6','#1a2350','#fff7b0']],['snow','Snow queen',2,5,6,7,['#ffffff','#3f86d6','#bfe4ff']],
  ['dragon','Dragon\'s eye',3,8,7,6,['#35b06f','#0c2a1c','#ffb91c']],['lion','Sun lion',3,8,6,7,['#ffce54','#8e2a08','#ffb52e']],['galaxy','Spiral galaxy',3,6,8,7,['#b27cff','#1b0f45','#8fd0ff']],['rose','Midnight rose',3,7,8,6,['#ff4a66','#3a0a16','#ff9aab']],
- ['phoenix','Phoenix',4,8,8,8,['#ffd23f','#8a1206','#ff8a1c']],['eclipse','Eclipse',4,8,8,8,['#fff3c4','#1a0f0a','#ffae3a']],['diamond','Royal diamond',4,8,8,8,['#ffffff','#5a9fd0','#bfe6ff']],['opal','Aurora opal',4,8,8,8,['#c8fff0','#3a4aa8','#ff8ad0']]].map(a=>({id:a[0],n:a[1],r:a[2],f:a[3],a:a[4],t:a[5],c:a[6],p:a[7],k:a[8]}));
-export const RAR=['Common','Rare','Epic','Legendary','Mythic'],RCOL=['#aeb9c7','#4aa8ff','#b07cff','#ffc145','#ff4f7b'],SPRICE=[300,2000,8000,30000,85000],NEED=[2,4,8,14],COST=[150,450,1200,3000];
+ ['phoenix','Phoenix',4,8,8,8,['#ffd23f','#8a1206','#ff8a1c']],['eclipse','Eclipse',4,8,8,8,['#fff3c4','#1a0f0a','#ffae3a']],['diamond','Royal diamond',4,8,8,8,['#ffffff','#5a9fd0','#bfe6ff']],['opal','Aurora opal',4,8,8,8,['#c8fff0','#3a4aa8','#ff8ad0']],
+ // premium ones play exactly as well as the best striker you already own (see stats in progress.js)
+ ['scarab','Winged scarab',5,3,3,3,['#ffe39a','#8a5a10','#ffc93c'],,,'pharaoh'],['cog','Master clock',5,3,3,3,['#fff0b0','#7a4a10','#ff9a3a'],,,'clock'],['jelly','Moon jelly',5,3,3,3,['#c8f8ff','#2a4ab0','#6af0ff'],,,'ocean']].map(a=>({id:a[0],n:a[1],r:a[2],f:a[3],a:a[4],t:a[5],c:a[6],p:a[7],k:a[8],...a[9]?{buy:a[9]}:{}}));
+export const RAR=['Common','Rare','Epic','Legendary','Mythic','Premium'],RCOL=['#aeb9c7','#4aa8ff','#b07cff','#ffc145','#ff4f7b','#3fe0c0'],SPRICE=[300,2000,8000,30000,85000],NEED=[2,4,8,14],COST=[150,450,1200,3000];
 export const PUCK=[
  {id:'wood',n:'Boxwood and ebony',$:0,w:['#f8e6bd','#d9b472','#a87b3c'],b:['#5c4a42','#2b201d','#0d0807'],q:['#ff6a62','#cf1f2c','#7a0b17']},
  {id:'shell',n:'Shell and ink',r:0,$:900,w:['#ffffff','#e4dff0','#a79fc0'],b:['#5a6fb8','#1c2c6b','#0a123a'],q:['#ffd35a','#ee8f0c','#8f4a00']},
@@ -33,7 +35,10 @@ export const PUCK=[
  {id:'neonp',n:'Neon rings',r:3,$:32000,s:'neon',w:['#22e6ff','#3aeaff','#f0feff'],b:['#ff2fa8','#e0208c','#ffb8e2'],q:['#ffd23f','#ffc21a','#fffbe0']},
  {id:'royalp',n:'Gold and onyx',r:3,$:38000,s:'royal',w:['#fff3c4','#f2bf45','#a86a0c'],b:['#4a4e5c','#16181f','#050608'],q:['#ff6a7a','#c4122e','#5a0312']},
  {id:'astral',n:'Sun and moon',r:4,$:80000,s:'astral',w:['#fff1c0','#ffc52e','#a85a08'],b:['#8f9be0','#26307a','#0c1038'],q:['#ffcf6a','#f03a34','#1c0414']},
- {id:'master',n:'Master\'s set',r:3,s:'master',w:['#fffaf0','#f4dfae','#b98a3c'],b:['#7a2036','#3a0816','#160207'],q:['#ff8a5c','#e0381a','#7a1204'],how:['Reach Gold rank online',s=>[s.rg>=5?Math.min(1500,s.rt):0,1500]]}];
+ {id:'master',n:'Master\'s set',r:3,s:'master',w:['#fffaf0','#f4dfae','#b98a3c'],b:['#7a2036','#3a0816','#160207'],q:['#ff8a5c','#e0381a','#7a1204'],how:['Reach Gold rank online',s=>[s.rg>=5?Math.min(1500,s.rt):0,1500]]},
+ {id:'pharaohp',n:'Gold and lapis',r:5,buy:'pharaoh',s:'egypt',w:['#fff3c4','#f2c14e','#c8862a'],b:['#4a86f0','#1c4bb0','#0a1f5e'],q:['#ff9a6a','#d83c18','#7a1404']},
+ {id:'clockp',n:'Brass and steel',r:5,buy:'clock',s:'gear',w:['#fff3c0','#e6ad40','#8a5614'],b:['#9aa6b4','#4a5562','#161c24'],q:['#ff9a70','#d0401c','#6a1404']},
+ {id:'oceanp',n:'Ocean pearls',r:5,buy:'ocean',s:'pearl',w:['#fffdfb','#e6e2f0','#9a93b8'],b:['#6a7390','#2b3050','#0b0e20'],q:['#ffc0d0','#f0587e','#8a1238']}];
 export const BOARDS=[ // f field, w frame, l lines, a accent, e edge of the board seen from the side
  {id:'birch',n:'Maple and walnut',$:0,f:['#f4e2c0','#ecd3a5','#dcbb85'],w:['#4a3029','#2f1e19','#170d0a'],l:'#2a1a14',a:'#d6382a',e:'#6b4537'},
  {id:'walnut',n:'Smoked oak',r:0,$:1200,f:['#c79a6c','#b08257','#8f6540'],w:['#e6d2b0','#cbb088','#94784f'],l:'#fff3dc',a:'#ffd27a',e:'#b2935f'},
@@ -50,24 +55,37 @@ export const BOARDS=[ // f field, w frame, l lines, a accent, e edge of the boar
  {id:'neonb',n:'Neon city',r:3,$:55000,dk:1,f:['#343a78','#20244f','#111430'],w:['#14162c','#0b0c1c','#04050c'],l:'#7fe9ff',a:'#ff3fb4',e:'#1c1f40',art:'neon',rim:'tube',rc:['#22e6ff','#ff3fb4']},
  {id:'galaxyb',n:'Milky Way',r:4,$:95000,dk:1,f:['#4a3a9a','#2a1f6a','#120c3a'],w:['#221a4a','#130d30','#070416'],l:'#d8ccff',a:'#ff8ad8',e:'#2f2560',art:'galaxy',rim:'jewel',rc:['#c9b8ff','#ff6ac0','#4ad8ff']},
  {id:'peacockb',n:'Peacock throne',r:4,$:110000,f:['#d8fbee','#9ae6d2','#4fbfae'],w:['#0c5a5e','#06383e','#021a1e'],l:'#0a3a4a',a:'#1b2fa8',e:'#0f5a60',art:'peacock',rim:'jewel',rc:['#ffdb7a','#1ec7c0','#3a4ad8']},
- {id:'champ',n:'Champion\'s hall',r:4,dk:1,f:['#4a4650','#2c2a32','#17161b'],w:['#ffd976','#b98420','#6a460a'],l:'#ffe3a0',a:'#e0381a',e:'#a87a20',art:'champ',v:['#ffffff0c','#f2c14e58','#ffffff30'],rim:'gold',rc:['#fffbe0','#7a4a08'],how:['Win 3 knockout cups',s=>[s.stat.cups,3]]}];
+ {id:'champ',n:'Champion\'s hall',r:4,dk:1,f:['#4a4650','#2c2a32','#17161b'],w:['#ffd976','#b98420','#6a460a'],l:'#ffe3a0',a:'#e0381a',e:'#a87a20',art:'champ',v:['#ffffff0c','#f2c14e58','#ffffff30'],rim:'gold',rc:['#fffbe0','#7a4a08'],how:['Win 3 knockout cups',s=>[s.stat.cups,3]]},
+ {id:'pharaohb',n:'Valley of the kings',r:5,buy:'pharaoh',f:['#fbe6b4','#f0cd88','#d6a150'],w:['#1c3f9a','#122a6c','#081338'],l:'#4a2608',a:'#c2451c',e:'#1a3a8a',art:'egypt',rim:'jewel',rc:['#ffe08a','#e0481c','#1fb0a8']},
+ {id:'clockb',n:'Clockmaker\'s bench',r:5,buy:'clock',f:['#8a6238','#684624','#452c14'],w:['#c8903a','#8d5e1e','#4e300c'],l:'#ffe2a0',a:'#e0481c',e:'#8a5a1e',art:'clock',rim:'gold',rc:['#fff0c0','#5a3408']},
+ {id:'oceanb',n:'Midnight ocean',r:5,buy:'ocean',dk:1,f:['#1f5a98','#123a76','#081c48'],w:['#123a5a','#0a2440','#040e20'],l:'#a8f0ff',a:'#ff7ac8',e:'#123450',art:'deep',rim:'wave',rc:['#7ff0ff']}];
 export const TRAILS=[
  {id:'none',n:'No trail',$:0,c:[]},{id:'light',n:'Soft light',r:0,$:600,c:['#ffffff']},{id:'ember',n:'Ember',r:1,$:2500,c:['#ff7a4a','#ffd08a']},
  {id:'tide',n:'Tide',r:1,$:2500,c:['#4fd3e8','#d2fbff']},{id:'royal',n:'Royal',r:1,$:5000,c:['#a987ff','#f0d9ff']},{id:'comet',n:'Comet',r:2,$:12000,c:['#ffe08a','#ff6a5c','#a987ff']},
  // k: the little things that scatter behind the striker, drawn in effects.js
  {id:'petals',n:'Falling petals',r:2,$:14000,c:['#ffb3cf'],k:'petal'},{id:'bubble',n:'Bubbles',r:1,$:6000,c:['#8fe6ff'],k:'bubble'},{id:'bolt',n:'Lightning',r:2,$:18000,c:['#7fd8ff'],k:'bolt'},
  {id:'rainbow',n:'Rainbow',r:3,$:30000,c:['#ff4b5c','#ff9a2e','#ffe14a','#4fe08a','#4aa8ff','#a86bff'],k:'bow'},{id:'stars',n:'Stardust',r:3,$:34000,c:['#b9a0ff'],k:'star'},{id:'fire',n:'Dragon fire',r:3,$:40000,c:['#ff5a1a','#ffc93c'],k:'fire'},
- {id:'gold',n:'Gold rush',r:4,$:75000,c:['#ffd24a','#fff3b8'],k:'coin'},{id:'ribbon',n:'Trickster\'s ribbon',r:3,c:['#ff3fb4','#22e6ff'],k:'ribbon',how:['Solve 20 trick shots',s=>[Object.values(s.trick).filter(Boolean).length,20]]}];
+ {id:'gold',n:'Gold rush',r:4,$:75000,c:['#ffd24a','#fff3b8'],k:'coin'},{id:'ribbon',n:'Trickster\'s ribbon',r:3,c:['#ff3fb4','#22e6ff'],k:'ribbon',how:['Solve 20 trick shots',s=>[Object.values(s.trick).filter(Boolean).length,20]]},
+ {id:'sand',n:'Golden sand',r:5,buy:'pharaoh',c:['#ffd976','#c8862a'],k:'sand'},{id:'cogs',n:'Loose cogs',r:5,buy:'clock',c:['#e0a437'],k:'cog'},{id:'tidal',n:'Living light',r:5,buy:'ocean',c:['#4ae8ff','#9a6aff'],k:'glow'},{id:'hearts',n:'Trail of hearts',r:5,buy:'support',c:['#ff8ab0'],k:'heart'}];
 // What happens when you sink a puck. Everyone at the table sees it.
 export const POTS=[{id:'spark',n:'Sparks',$:0},{id:'confetti',n:'Confetti',r:1,$:4000},{id:'splash',n:'Splash',r:1,$:6000},{id:'petals',n:'Blossom burst',r:2,$:12000},{id:'coins',n:'Coin fountain',r:2,$:16000},
- {id:'firework',n:'Fireworks',r:3,$:35000},{id:'thunder',n:'Thunderclap',r:3,$:38000},{id:'flame',n:'Phoenix flame',r:3,$:42000},{id:'hole',n:'Black hole',r:4,$:80000},{id:'crown',n:'Coronation',r:4,how:['Win 50 matches',s=>[s.stat.won,50]]}];
+ {id:'firework',n:'Fireworks',r:3,$:35000},{id:'thunder',n:'Thunderclap',r:3,$:38000},{id:'flame',n:'Phoenix flame',r:3,$:42000},{id:'hole',n:'Black hole',r:4,$:80000},{id:'crown',n:'Coronation',r:4,how:['Win 50 matches',s=>[s.stat.won,50]]},
+ {id:'sunrise',n:'Rising sun',r:5,buy:'pharaoh'},{id:'spring',n:'Mainspring',r:5,buy:'clock'},{id:'bloom',n:'Jellyfish bloom',r:5,buy:'ocean'},{id:'love',n:'Heart burst',r:5,buy:'support'}];
 // Character parts to unlock: part and number, as listed in avatar.js
 export const WEAR=[['hair',18,'Cat ears',1,3000],['hair',19,'Wizard hat',2,9000],['hair',20,'Viking helm',2,11000],['hair',21,'Halo',3,26000],['hair',22,'Hair of fire',3,32000],['hair',23,'Maharaja turban',4,65000],
  ['extra',8,'Gold shades',1,4000],['extra',9,'Monocle',1,3500],['extra',10,'War paint',2,8000],['extra',11,'Masquerade mask',2,12000],['extra',12,'Neon visor',3,24000],
  ['top',6,'Space suit',2,14000],['top',7,'Knight\'s armour',3,28000],['top',8,'Royal robe',4,60000],
  ['bg',10,'Sunburst',1,3000],['bg',11,'Starry night',2,9000],['bg',12,'Flames',3,20000],['bg',13,'Peacock feathers',3,24000],
  ['frame',1,'Silver frame',1,5000],['frame',2,'Gold frame',2,15000],['frame',3,'Neon frame',3,30000],['frame',4,'Fire frame',3,36000],['frame',5,'Jewelled frame',4,70000],
- ['frame',6,'Laurel frame',3,0,['Win 25 online matches',s=>[s.stat.onw,25]]]].map(([p,i,n,r,$,how])=>({id:p+i,p,i,n,r,$,how}));
+ ['frame',6,'Laurel frame',3,0,['Win 25 online matches',s=>[s.stat.onw,25]]],
+ ['hair',24,'Pharaoh\'s headdress',5,,,'pharaoh'],['extra',13,'Inventor\'s goggles',5,,,'clock'],['bg',14,'Under the sea',5,,,'ocean'],['frame',7,'Supporter\'s frame',5,,,'support']].map(([p,i,n,r,$,how,buy])=>({id:p+i,p,i,n,r,$,how,...buy?{buy}:{}}));
+// Sold for real money, in pence with tax included. Looks only: nothing here may ever help anyone win, hold coins or chests, or be random.
+export const PACKS=[
+ {id:'pharaoh',n:'Valley of the kings',p:599,t:'Lapis, gold and a desert sun',c:'#ffc93c'},
+ {id:'clock',n:'The clockmaker',p:599,t:'Brass cogs, ticking away',c:'#ff9a3a'},
+ {id:'ocean',n:'Midnight ocean',p:599,t:'Pearls and living light',c:'#6af0ff'},
+ {id:'support',n:'Supporter pack',p:199,t:'A small thank you for helping the game grow',c:'#ff8ab0'}];
+export const packItems=id=>[['bd',BOARDS],['st',STR],['pk',PUCK],['tr',TRAILS],['pe',POTS],['aw',WEAR]].flatMap(([ty,all])=>all.filter(x=>x.buy===id).map(x=>[ty,x]));
 export const BOTS=[['Meera',1],['Dadu',2],['Iqbal',3],['Zoya',4],['Farhan',5],['Lata',6],['Joseph',7],['Nani',8]];
 export const WEEK=[['pots','Pot 40 pucks',40,400],['wins','Win 5 matches',5,600],['queens','Pot the queen 3 times',3,500]];
 // Season track: free for everyone, restarts each month. n = coins, c = striker card of that rarity, t = trail, b = board

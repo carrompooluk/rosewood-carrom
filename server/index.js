@@ -7,6 +7,7 @@ import{cleanCard,cleanCode,newCode}from'../proto.js';
 import{cleanAv}from'../avatar.js';
 import{START,PLACEMENTS,rate,rankOf,seasonKey,newSeason,weekKey}from'../rank.js';
 import{cleanName}from'./names.js';
+import{shopMode,pack,dress,special,fits,checkout,signed,meaning,next,LIFE}from'./pay.js';
 
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const fail=(m,s=400)=>json({error:m},s);
@@ -34,7 +35,7 @@ const PING=new WebSocketRequestResponsePair('{"t":"ping"}','{"t":"pong"}');
 
 /* ================= Hub ================= */
 export class Hub extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;this.hits=new Map();this.cache=new Map();ctx.setWebSocketAutoResponse(PING);
+ constructor(ctx,env){super(ctx,env);this.sql=ctx.storage.sql;this.hits=new Map();this.warned=new Map();this.cache=new Map();ctx.setWebSocketAutoResponse(PING);
   this.sql.exec(`create table if not exists accounts(id text primary key,code text unique,name text,av text,st text,tr text,uname text unique,pass text,salt text,made int,seen int,lvl int default 1,
     rating real,rd real,vol real,sea text,games int default 0,peak real default 0,played int default 0,won int default 0,run int default 0,best int default 0,sh int default 0,hit int default 0,pot int default 0,wk text default '',pts int default 0);
    create index if not exists by_rating on accounts(sea,rating desc);create index if not exists by_week on accounts(wk,pts desc);create index if not exists by_wins on accounts(won desc);
@@ -43,6 +44,8 @@ export class Hub extends DurableObject{
    create index if not exists by_a on matches(a,at);create index if not exists by_b on matches(b,at);
    create table if not exists friends(a text,b text,ok int,primary key(a,b));
    create table if not exists saves(id text primary key,rev int,data text,at int);
+   create table if not exists orders(id text primary key,acc text,pack text,amount int,status text,session text,url text,pi text,live int,made int,done int);
+   create index if not exists by_buyer on orders(acc);
    create table if not exists seasons(id text,sea text,rating real,games int,primary key(id,sea));`)}
  one(q,...a){return this.sql.exec(q,...a).toArray()[0]}
  limit(key,max,ms){const t=Date.now(),h=(this.hits.get(key)||[]).filter(x=>t-x<ms);if(h.length>=max)return true;h.push(t);this.hits.set(key,h);if(this.hits.size>5000)this.hits.clear();return false}
@@ -53,15 +56,19 @@ export class Hub extends DurableObject{
   if(a.sea!==sea){if(a.games)this.sql.exec('insert or replace into seasons values(?,?,?,?)',id,a.sea,a.rating,a.games);const n=newSeason(a);Object.assign(a,n,{sea,games:0,peak:0});this.sql.exec('update accounts set rating=?,rd=?,vol=?,sea=?,games=0,peak=0 where id=?',n.rating,n.rd,n.vol,sea,id)}
   if(a.wk!==wk){a.wk=wk;a.pts=0;this.sql.exec('update accounts set wk=?,pts=0 where id=?',wk,id)}return a}
  av=a=>{const n=Number(a.av);return cleanAv(Number.isInteger(n)&&a.av!==''?n:a.av)};
+ // What a player has bought. Pretend purchases only count while the shop is in test mode.
+ packs(id){return this.sql.exec("select distinct pack from orders where acc=? and status='paid' and live=?",id,shopMode(this.env)==='test'?0:1).toArray().map(x=>x.pack)}
+ look(a){const c={av:this.av(a),st:a.st,tr:a.tr};return special(c)?dress(c,this.packs(a.id)):c}
  // What anyone may see about a player
- pub(a){const r=rankOf(a.rating,a.games);return{id:a.code,name:a.name,av:this.av(a),st:a.st,tr:a.tr,lvl:a.lvl,rating:a.games>=PLACEMENTS?Math.round(a.rating):null,games:a.games,rank:r.name,peak:a.peak?rankOf(a.peak).name:null,played:a.played,won:a.won,run:a.run,best:a.best,acc:a.sh?Math.round(a.hit/a.sh*100):0,pot:a.pot,pts:a.wk===weekKey()?a.pts:0}}
- me(a){return{...this.pub(a),rt:Math.round(a.rating),user:a.uname||null,made:a.made,seasons:this.sql.exec('select sea,rating,games from seasons where id=? order by sea desc limit 6',a.id).toArray().map(s=>{const r=rankOf(s.rating,s.games);return{sea:s.sea,rank:r.name,tier:r.tier}})}}
- card(a){return cleanCard({name:a.name,av:this.av(a),st:a.st,tr:a.tr,rt:Math.round(a.rating),gm:a.games,pl:a.played,w:a.won,acc:a.sh?a.hit/a.sh*100:0,best:a.best,id:a.code,lvl:a.lvl})}
+ pub(a){const r=rankOf(a.rating,a.games),c=this.look(a);return{id:a.code,name:a.name,av:c.av,st:c.st,tr:c.tr,lvl:a.lvl,rating:a.games>=PLACEMENTS?Math.round(a.rating):null,games:a.games,rank:r.name,peak:a.peak?rankOf(a.peak).name:null,played:a.played,won:a.won,run:a.run,best:a.best,acc:a.sh?Math.round(a.hit/a.sh*100):0,pot:a.pot,pts:a.wk===weekKey()?a.pts:0}}
+ me(a){return{...this.pub(a),rt:Math.round(a.rating),user:a.uname||null,made:a.made,packs:this.packs(a.id),buys:this.sql.exec("select pack,amount,status,made at from orders where acc=? and live=? and status in('paid','refunded','disputed') order by made desc limit 50",a.id,shopMode(this.env)==='test'?0:1).toArray(),seasons:this.sql.exec('select sea,rating,games from seasons where id=? order by sea desc limit 6',a.id).toArray().map(s=>{const r=rankOf(s.rating,s.games);return{sea:s.sea,rank:r.name,tier:r.tier}})}}
+ card(a){return cleanCard({name:a.name,...this.look(a),rt:Math.round(a.rating),gm:a.games,pl:a.played,w:a.won,acc:a.sh?a.hit/a.sh*100:0,best:a.best,id:a.code,lvl:a.lvl})}
  online(){const s=new Set();for(const w of this.ctx.getWebSockets()){const a=w.deserializeAttachment();if(a?.id)s.add(a.id)}return s}
  async fetch(req){
   const u=new URL(req.url),p=u.pathname.slice(5),ip=req.headers.get('cf-connecting-ip')||'local',post=req.method==='POST';
   if(p==='live'){if(req.headers.get('upgrade')!=='websocket')return fail('Expected a websocket',426);const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment({});return new Response(null,{status:101,webSocket:pair[0]})}
-  if(p==='hello')return json({ok:1,v:1,online:this.online().size,players:this.one('select count(*) n from accounts').n});
+  if(p==='hello')return json({ok:1,v:1,shop:shopMode(this.env),contact:this.env.CONTACT||'',online:this.online().size,players:this.one('select count(*) n from accounts').n});
+  if(p==='pay/hook'&&post)return this.notice(req);
   if(this.limit('all:'+ip,240,60000))return fail('Too many requests. Wait a moment.',429);
   let b={};if(post)try{b=await req.json()}catch{return fail('Bad request')}if(!b||typeof b!=='object')b={};
   if(p==='guest'&&post){if(this.limit('new:'+ip,20,3600000))return fail('Too many new players from here. Try again later.',429);
@@ -76,7 +83,10 @@ export class Hub extends DurableObject{
   if(m=/^player\/(\w{7})$/.exec(p)){const a=this.one('select id from accounts where code=?',m[1]);if(!a)return fail('No such player',404);const f=this.fresh(a.id),me=await this.owner(this.bearer(req));return json({...this.pub(f),online:this.online().has(a.id),form:this.recent(a.id,10),friend:me?this.tie(me.id,a.id):null,you:me?.id===a.id})}
   const a=await this.owner(this.bearer(req));if(!a)return fail('Please sign in again.',401);
   if(p==='me'&&!post&&req.method==='GET'){this.sql.exec('update accounts set seen=? where id=?',Date.now(),a.id);return json({me:this.me(a),recent:this.recent(a.id,20)})}
-  if(p==='me'&&req.method==='DELETE'){for(const w of this.socketsOf(a.id))w.close(1000,'deleted');for(const q of['delete from sessions where id=?','delete from saves where id=?','delete from seasons where id=?','delete from accounts where id=?'])this.sql.exec(q,a.id);this.sql.exec('delete from friends where a=? or b=?',a.id,a.id);this.sql.exec("update matches set a='' where a=?",a.id);this.sql.exec("update matches set b='' where b=?",a.id);this.cache.clear();return json({ok:1})}
+  if(p==='me'&&req.method==='DELETE'){
+   // deleting an account also loses anything bought, so say so once before doing it
+   const own=this.packs(a.id).length,t=Date.now();if(own&&!(t-this.warned.get(a.id)<300000)){this.warned.set(a.id,t);return fail(`This also deletes the ${own===1?'set':own+' sets'} you bought with real money, and that cannot be undone. Press again if you are sure.`,409)}
+   for(const w of this.socketsOf(a.id))w.close(1000,'deleted');for(const q of['delete from sessions where id=?','delete from saves where id=?','delete from seasons where id=?','delete from accounts where id=?'])this.sql.exec(q,a.id);this.sql.exec('delete from friends where a=? or b=?',a.id,a.id);this.sql.exec("update orders set acc='' where acc=?",a.id);this.sql.exec("update matches set a='' where a=?",a.id);this.sql.exec("update matches set b='' where b=?",a.id);this.cache.clear();return json({ok:1})}
   if(p==='profile'&&post){const c=cleanCard({...b,name:b.name||a.name});this.sql.exec('update accounts set name=?,av=?,st=?,tr=?,lvl=? where id=?',cleanName(c.name),String(c.av),c.st,c.tr,Math.max(1,int(b.lvl,1,999,a.lvl)),a.id);return json({me:this.me(this.fresh(a.id))})}
   if(p==='secure'&&post){const user=String(b.user||'').trim().toLowerCase(),pass=String(b.pass||'');if(!/^[a-z0-9_]{3,16}$/.test(user))return fail('Usernames are 3 to 16 letters, numbers or underscores.');if(pass.length<8||pass.length>200)return fail('Use a password of at least 8 characters.');if(pass.toLowerCase().includes(user))return fail('Your password should not contain your username.');
    if(this.limit('sec:'+a.id,8,3600000))return fail('Too many tries. Wait an hour.',429);if(a.uname&&!same(await stretch(String(b.old||''),a.salt),a.pass))return fail('Your current password is not right.',401);
@@ -84,12 +94,31 @@ export class Hub extends DurableObject{
   if(p==='logout'&&post){this.sql.exec('delete from sessions where hash=?',await sha(this.bearer(req)));return json({ok:1})}
   if(p==='save'&&post){const d=JSON.stringify(b.data||{});if(d.length>300000)return fail('Too large',413);const old=this.one('select rev from saves where id=?',a.id),rev=int(b.rev,0,1e15);if(old&&old.rev>rev&&!b.force)return json({newer:1});this.sql.exec('insert or replace into saves values(?,?,?,?)',a.id,rev,d,Date.now());return json({ok:1})}
   if(p==='save'){const s=this.one('select rev,data from saves where id=?',a.id);return json(s?{rev:s.rev,data:JSON.parse(s.data)}:{rev:-1})}
+  if(p==='pay/start'&&post)return this.buy(a,b,this.env.SITE||u.origin);
+  if(p==='pay/order'&&post){const o=this.one('select pack,status from orders where id=? and acc=?',String(b.id||''),a.id);if(!o)return fail('No such order',404);return json({pack:o.pack,status:o.status==='making'?'open':o.status,me:this.me(a)})}
   if(p==='friends'){return json({friends:this.friends(a.id)})}
   if(p==='friend'&&post){if(this.limit('fr:'+a.id,60,3600000))return fail('Too many requests. Try again later.',429);const o=this.one('select id,name from accounts where code=?',String(b.id||'').toUpperCase().replace(/[^A-Z0-9]/g,''));if(!o)return fail('No player has that ID.',404);if(o.id===a.id)return fail('That is your own ID.');
    if(b.drop)this.sql.exec('delete from friends where (a=? and b=?) or (a=? and b=?)',a.id,o.id,o.id,a.id);
    else{if(this.one('select count(*) n from friends where a=?',a.id).n>=200)return fail('Your friends list is full.');const back=this.one('select 1 x from friends where a=? and b=?',o.id,a.id);this.sql.exec('insert or replace into friends values(?,?,?)',a.id,o.id,back?1:0);if(back)this.sql.exec('update friends set ok=1 where a=? and b=?',o.id,a.id);this.tell(o.id,{t:'friends',from:a.name,ok:!!back})}
    return json({friends:this.friends(a.id)})}
   return fail('Not found',404)}
+ /* Purchases. See pay.js */
+ async buy(a,b,site){
+  const mode=shopMode(this.env),p=pack(b.pack);if(mode==='off')return fail('Nothing is on sale at the moment.');if(!p)return fail('That is not for sale.');
+  if(b.adult!==true||b.now!==true)return fail('Please tick both boxes first.');if(!a.uname)return fail('Add a username and password first, so you cannot lose what you buy.');
+  if(this.packs(a.id).includes(p.id))return fail('You already have this.');
+  // one payment page at a time for each set, so nobody can pay twice
+  const t=Date.now(),live=mode==='live'?1:0,o=this.one("select * from orders where acc=? and pack=? and live=? and status in('making','open') order by made desc limit 1",a.id,p.id,live),age=o?t-o.made:0;
+  if(o&&age<LIFE+60000){if(o.url&&age<LIFE-180000)return json({url:o.url});return fail(o.url?'Your last payment page is about to close. Try again in a few minutes.':'One moment. Try again in a few seconds.',429)}
+  if(this.limit('buy:'+a.id,10,3600000))return fail('Too many tries. Wait an hour.',429);
+  const id=random(12);this.sql.exec('insert into orders values(?,?,?,?,?,?,?,?,?,?,?)',id,a.id,p.id,p.p,'making','','','',live,t,0);
+  try{const s=await checkout(this.env,{order:id,p,site});this.sql.exec("update orders set session=?,url=?,status=case when status='making' then 'open' else status end where id=?",s.id,s.url,id);return json({url:s.url})}
+  catch{this.sql.exec("delete from orders where id=? and status='making'",id);return fail('The payment page could not be opened. You have not been charged. Try again soon.',502)}}
+ // Stripe tells us about payments here. Anything not signed by them is refused.
+ async notice(req){const raw=await req.text();if(!(await signed(raw,req.headers.get('stripe-signature'),this.env.STRIPE_HOOK)))return fail('Not signed',400);
+  let ev;try{ev=JSON.parse(raw)}catch{return fail('Bad request')}const m=meaning(ev),live=shopMode(this.env)==='live'?1:0;if(!m||(ev.livemode?1:0)!==live)return json({ok:1});
+  const[by,to]=m,o=this.one('select * from orders where id=? and live=?',by.order,live)||(by.pi?this.one('select * from orders where pi=? and live=?',by.pi,live):null);if(!o||(by.session&&o.session&&by.session!==o.session))return json({ok:1});
+  const s=next(o.status,to);this.sql.exec("update orders set status=?,pi=case when ?<>'' then ? else pi end,done=? where id=?",s,by.pi,by.pi,Date.now(),o.id);if(s!==o.status&&o.acc){this.cache.clear();this.tell(o.acc,{t:'packs'})}return json({ok:1})}
  bearer(req){return(req.headers.get('authorization')||'').replace(/^Bearer /,'')}
  tie(a,b){const x=this.one('select ok from friends where a=? and b=?',a,b),y=this.one('select 1 x from friends where a=? and b=?',b,a);return x?.ok?'friend':x?'sent':y?'wants':'none'}
  friends(id){const on=this.online(),row=(o,s)=>{const f=this.fresh(o);return f?{...this.pub(f),online:on.has(o),state:s}:null};
@@ -123,7 +152,7 @@ export class Hub extends DurableObject{
  async wake(){if(this.waiting().length>1&&!(await this.ctx.storage.getAlarm()))await this.ctx.storage.setAlarm(Date.now()+2000)}
  async alarm(){this.pair();await this.wake()}
  /* called by tables */
- async who(token){const a=await this.owner(token);return a?{id:a.id,card:this.card(a)}:null}
+ async who(token){const a=await this.owner(token);return a?{id:a.id,card:this.card(a),packs:this.packs(a.id)}:null}
  report(r){ // a finished match between real players: records, and ranks if it was a ranked one
   const P=r.players.map(p=>({...p,a:p.uid?this.fresh(p.uid):null})),out={};const A=P.find(p=>p.team===0&&p.a),B=P.find(p=>p.team===1&&p.a),t=Date.now();
   if(!A||!B||A.a.id===B.a.id)return out;
@@ -159,8 +188,8 @@ export class Table extends DurableObject{
    if(this.uids&&(!w||!this.uids.includes(w.id))){ws.send('{"t":"full"}');return}
    // one account cannot sit twice at a table, except to come back
    if(w&&this.room.players.some(p=>p.uid===w.id&&p.tok!==d.tok)){const p=this.room.players.find(p=>p.uid===w.id);if(p.pid){ws.send('{"t":"full"}');return}p.tok=d.tok}
-   at.in=true;ws.serializeAttachment(at);if(!this.room.join(at.pid,String(d.tok||'').slice(0,40),w?w.card:d.c,Number.isInteger(d.n)?d.n:-1,w?.id||null)){at.in=false;ws.serializeAttachment(at)}}
-  else if(this.room&&at.in){this.room.message(at.pid,d);if(d.t==='aim')return}
+   at.in=true;at.packs=w?.packs||[];ws.serializeAttachment(at);if(!this.room.join(at.pid,String(d.tok||'').slice(0,40),dress(w?w.card:cleanCard(d.c),at.packs),Number.isInteger(d.n)?d.n:-1,w?.id||null)){at.in=false;ws.serializeAttachment(at)}}
+  else if(this.room&&at.in){if(d.t==='wear'&&!fits('pe',d.pe,at.packs||[]))return;this.room.message(at.pid,d);if(d.t==='aim')return}
   await this.keep()}
  async shut(ws,c){const at=ws.deserializeAttachment();try{ws.close(c===1005||c===1006?1000:c)}catch{}if(at?.in&&this.room){this.room.leave(at.pid);await this.keep()}}
  async keep(){if(!this.room)return;const n=this.room.next();if(n===null&&!this.room.players.some(p=>p.pid)&&!this.uids?.length){clearTimeout(this.timer);await this.ctx.storage.deleteAll();this.room=this.key=null;return}

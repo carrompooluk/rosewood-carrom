@@ -1,5 +1,5 @@
 // Your progress, kept in this browser. Copy the backup code on the Profile page to move it to another one.
-import{STR,PUCK,BOARDS,WEEK,TRAILS,SEASON,POTS,WEAR}from'./data.js';
+import{STR,PUCK,BOARDS,WEEK,TRAILS,SEASON,POTS,WEAR,PACKS,packItems}from'./data.js';
 import{cleanAv,randomFace,encode,decode,codeOf}from'./avatar.js';
 const KEY='rosewood-carrom-2',MKEY=KEY+'-match';
 export const FRESH=()=>({v:2,coins:500,xp:0,lvl:1,name:'You',av:0,own:{ivory:{l:0,c:0}},st:'ivory',pk:['wood'],puck:'wood',bd:['birch'],board:'birch',
@@ -34,7 +34,15 @@ export function repair(d){
  return f}
 export const S=repair(read(KEY));if(!read(KEY))S.av=randomFace();
 const subs=[];export const onSave=f=>subs.push(f);
-export function save(){write(KEY,S);subs.forEach(f=>f())}
+// While a premium set is being tried on, `was` holds what you were really wearing, and that is what gets saved.
+export const trial={was:null},real=()=>({...S,...trial.was});
+export function save(){write(KEY,trial.was?real():S);subs.forEach(f=>f())}
 export const saveMatch=v=>write(MKEY,v),readMatch=()=>read(MKEY);
-export const backup=()=>{const u=new TextEncoder().encode(JSON.stringify({...S,live:null}));let o='';for(let i=0;i<u.length;i+=6000)o+=String.fromCharCode(...u.subarray(i,i+6000));return'RC2:'+btoa(o)};
+export const backup=()=>{const u=new TextEncoder().encode(JSON.stringify({...real(),live:null}));let o='';for(let i=0;i<u.length;i+=6000)o+=String.fromCharCode(...u.subarray(i,i+6000));return'RC2:'+btoa(o)};
 export function restore(code){try{code=code.replace(/\s/g,'');if(!code.startsWith('RC2:'))return false;const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code.slice(4)),c=>c.charCodeAt(0))));if(d.v!==2)return false;Object.assign(S,repair(d));save();return true}catch{return false}}
+// Premium things come and go with what the server says you have bought.
+const PLAIN={bd:['board','birch'],pk:['puck','wood'],tr:['trail','none'],pe:['pot','spark']};
+export function syncPacks(owned){if(trial.was)return;for(const p of PACKS){const yes=owned.includes(p.id);for(const[ty,x]of packItems(p.id)){
+ if(ty==='st'){if(yes)S.own[x.id]??={l:0,c:0};else{delete S.own[x.id];if(S.st===x.id)S.st='ivory'}continue}
+ const has=S[ty].includes(x.id);if(yes){if(!has)S[ty].push(x.id);continue}if(has)S[ty]=S[ty].filter(i=>i!==x.id);
+ if(ty==='aw'){const f=decode(codeOf(S.av));if(f[x.p]===x.i)S.av=encode({...f,[x.p]:0})}else if(S[PLAIN[ty][0]]===x.id)S[PLAIN[ty][0]]=PLAIN[ty][1]}}}

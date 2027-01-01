@@ -23,7 +23,7 @@ Coins, chests, strikers and levels are worked out in the player's browser and sa
 
 ## What the server stores
 
-Nickname, character, optional username and scrambled password (PBKDF2), match results, rank, friends and a copy of the player's progress. No email addresses. Internet addresses are used for a short time in memory to stop abuse and are not saved. Players can delete their account from the Profile page.
+Nickname, character, optional username and scrambled password (PBKDF2), match results, rank, friends and a copy of the player's progress. No email addresses. Internet addresses are used for a short time in memory to stop abuse and are not saved. If they buy something: which set, when, the price and Stripe's reference for the payment, which is kept for tax records even if the account is deleted, without the link to the player. Never card details. Players can delete their account from the Profile page.
 
 ## Files
 
@@ -40,11 +40,35 @@ Nickname, character, optional username and scrambled password (PBKDF2), match re
 | `rank.js`, `avatar.js`, `chests.js`, `reveal.js`, `weekly.js`, `progress.js` | Ranks, characters, chests, weekly league, levels |
 | `data.js`, `puzzles.js`, `config.js` | Things to win and buy, trick shots, settings |
 | `shop.js`, `looks.js` | The shop, the strikers page and the character builder |
-| `fancy.js`, `effects.js` | Artwork for the special items, and everything that moves: trails, pot effects, glows |
+| `fancy.js`, `luxe.js`, `effects.js` | Artwork for the special items and the premium sets, and everything that moves: trails, pot effects, glows |
+| `premium.js`, `server/pay.js` | The premium shop, and the part of the server that takes payments |
 
 ## Adding an item
 
-Everything players can own is listed in `data.js`. Each item has a rarity (`r`, from 0 Common to 4 Mythic) and either a price in coins (`$`) or a goal to reach (`how`). Special artwork goes in `fancy.js` under the same name. `npm test` checks that every item can be drawn and can be bought or won.
+Everything players can own is listed in `data.js`. Each item has a rarity (`r`, from 0 Common to 4 Mythic) and either a price in coins (`$`) or a goal to reach (`how`). Items with `buy` belong to a premium set. Special artwork goes in `fancy.js` under the same name. `npm test` checks that every item can be drawn and can be bought or won.
+
+## Selling premium sets for real money
+
+The sets and their prices (in pence, tax included) are the `PACKS` list in `data.js`. Rules the game keeps to:
+
+- Looks only. Premium strikers play exactly as well as the best striker the player already owns.
+- Never sell coins, chests or anything random. Chests hold random prizes, so selling them, or coins that lead to them, makes them paid loot boxes, with age ratings and duties to match.
+- Show the price in pounds, and no countdowns or "buy now" pressure, because children play too.
+
+Selling is off until the server has these settings. The first two are secrets: put them in the server's own settings, never in this repository or in a message to anyone.
+
+| Setting | What it is |
+| --- | --- |
+| `STRIPE_KEY` | The secret key from Stripe. A test key opens a test shop where no money moves |
+| `STRIPE_HOOK` | The signing secret Stripe shows when you add the address `/api/pay/hook` |
+| `SITE` | The game's address, starting with `https://` |
+| `CONTACT` | An email address buyers can write to |
+| `PAY_MANAGED` | Leave unset for Stripe Managed Payments, where Stripe is the seller and handles VAT, receipts and disputes. `off` uses ordinary Stripe, and then tax is yours to handle |
+| `PAY_TAX_CODE` | Only if Stripe asks for a different product category |
+
+In Stripe, send these events to `/api/pay/hook`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed`. To refund someone, refund the payment in Stripe: the items leave their account by themselves.
+
+GitHub Pages does not allow shops, so sets can only be tried there, never bought. `server/paycheck.mjs` tests buying against a pretend Stripe.
 
 ## Changing the version
 
@@ -56,7 +80,8 @@ With Node.js installed: `npm start`, then open the address it prints. `npm test`
 
 ## Before a public launch
 
-- A privacy notice and terms of use, checked by someone qualified
+- A privacy notice and terms of use, checked by someone qualified. Selling adds terms of sale, and the seller's name and address
+- Before selling: register the business, and try every purchase and a refund with Stripe's test key
 - A way for players to report others, and someone to read the reports
 - Remove the `noindex` line in `index.html` so search engines can find the game
 - A trademark check on the final name
