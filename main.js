@@ -3,6 +3,7 @@ import*as E from'./engine.js';
 import{MODES,WHO,ARENA,STR,NEED,COST,PUCK,BOARDS,BOTS,WEEK,WHEEL,TRAILS,POTS,SEASON,TAGS,LOGIN}from'./data.js';
 import{pot,shed,move,paintFx,paintTrail,aura}from'./effects.js';
 import{shopActs,canClaim}from'./shop.js';
+import{endTry}from'./premium.js';
 import{avatar,cache,puckImg,strImg,FR,MG,TOT,boardImg,ledImg,backdrop as paintCloth,arenaArt}from'./art.js';
 import{S,save,onSave,saveMatch,readMatch,backup,restore}from'./store.js';
 import{newLog,logShot,cell,eloGain,pick as pickHist}from'./stats.js';
@@ -52,9 +53,9 @@ function begin(){ // common to every new match
  // introduce the players, then start
  G.phase='wait';wait=calm?.2:2;if(!net())saveMatch({G,me,v:2});hud();
  const v=$('vs');v.innerHTML=versus(G,teamOf(),G.quick?'Ranked match':G.kind==='cup'?['Quarter-final','Semi-final','Final'][S.cup?.r]||'Cup':net()?'Friendly':ARENA[G.arena].n);v.hidden=false;clearTimeout(begin.t);begin.t=setTimeout(()=>{v.hidden=true},calm?200:2000);snd('vs')}
-function start(kind,mode,arena,o={}){
+function start(kind,mode,arena,o={}){if(kind!=='practice')endTry();
  const A=ARENA[arena],bots=[...BOTS].sort(()=>Math.random()-.5);me=0;
- const bot=(seat,team,ai,who)=>{const b=who?[who.n,who.av]:bots.pop(),f=one(STR.filter(s=>s.r<=Math.min(3,ai+1)));return{seat,team,ai,name:b[0],av:b[1],st:f.id,sf:f.f+ai*.5,tr:ai>1?one(TRAILS).id:'none',pe:ai>1?one(POTS).id:'spark'}};
+ const bot=(seat,team,ai,who)=>{const b=who?[who.n,who.av]:bots.pop(),f=one(STR.filter(s=>s.r<=Math.min(3,ai+1)));return{seat,team,ai,name:b[0],av:b[1],st:f.id,sf:f.f+ai*.5,tr:ai>1?one(TRAILS.filter(t=>!t.buy)).id:'none',pe:ai>1?one(POTS.filter(t=>!t.buy)).id:'spark'}};
  let seats;const g={mode,kind,arena,...o};
  if(kind==='bot')seats=[meSeat(),bot(2,1,A.ai)];
  else if(kind==='cup')seats=[meSeat(),bot(2,1,o.foe.ai,o.foe)];
@@ -188,7 +189,7 @@ function cupResult(won){const c=S.cup;if(!c)return'';
    A referee runs every online match: on the game server, or in the host's browser when there is no server (room.js).
    We tell it where we aim and shoot. It tells everyone what happened. */
 const hi=make=>N.link.send({t:'hi',tok:N.tok,c:card(),n:net()?G.n:-1,...(make?{make:1}:{})});
-function room(link,quick,mode,o={}){N={link,code:link.code,quick,mode,size:2,mix:0,me:0,state:'lobby',tok:o.tok||newCode(16),players:[],q:[],again:new Set,lost:0,back:!!o.back};link.on.msg=fromNet;link.on.leave=dropped;hi(o.make);N.link.send({t:'wear',pe:S.pot})}
+function room(link,quick,mode,o={}){endTry();N={link,code:link.code,quick,mode,size:2,mix:0,me:0,state:'lobby',tok:o.tok||newCode(16),players:[],q:[],again:new Set,lost:0,back:!!o.back};link.on.msg=fromNet;link.on.leave=dropped;hi(o.make);N.link.send({t:'wear',pe:S.pot})}
 function endRoom(bye){if(!N)return;const l=N.link;clearTimeout(N.late);N=null;l.close(bye);banner('')}
 const redraw=t=>{if(tab===t&&!inMatch())show(t,1)};
 function playNet(g,i){shut();G=g;me=i;Object.assign(N,{state:'play',q:[],again:new Set,asked:false,left:false,rated:null,sent:null});
@@ -251,6 +252,7 @@ async function enter(code){busy='Joining room '+code;show('online');try{const l=
 // The server found us a match
 srv.on.go=async d=>{const code=cleanCode(d.code);if(!code||!seek)return;seek=0;const m=S.menu.om;if(inMatch()){shut();RP=null;saveMatch(null);G=null;demo()}try{room(await sit(code),true,m);late(m);redraw('online')}catch(e){oops('Could not join the match',e)}};
 srv.on.invite=d=>{const c=cleanCode(d.code),f=cleanCard(d.from);if(!c||N)return;snd('turn');if(inMatch()||$('dlg').open||$('rv').open)return toast(f.name+' invited you to play',3000);dialog(`<h2>${esc(f.name)} wants to play</h2><p>Join their private room?</p><button class="go" data-do="accept" data-a="${c}">Join</button><button class="alt" data-do="close">Not now</button>`)};
+srv.on.packs=()=>refresh().then(()=>{if(!inMatch())show(tab,1)}).catch(()=>{});
 srv.on.friends=d=>toast(d.ok?`${cleanCard({name:d.from}).name} is now your friend`:`${cleanCard({name:d.from}).name} wants to be friends`,2600);
 srv.on.line=()=>redraw('online');srv.on.down=()=>{if(seek&&srv.url){seek=0;toast('Lost the connection to the game server',2600)}redraw('online')};
 srv.on.change=()=>{bar();redraw('online')};srv.on.renamed=()=>{bar();toast('That nickname is not allowed, so you have been given a new one',3600);redraw('profile')};srv.on.loaded=()=>{bar();cloth();if(!inMatch())show(tab,1)};
@@ -318,7 +320,7 @@ const DO={
  mode:a=>{S.menu.mode=a;save();menu()},who:a=>{S.menu.who=a;save();menu()},arena:a=>{S.menu.arena=+a;save();menu();cloth()},
  count(){S.menu.n=S.menu.n===2?4:2;save();menu()},
  start(){const M=S.menu;if(ARENA[M.arena].lv>S.lvl)M.arena=0;start(M.who,M.mode,M.arena);if(!S.seen){S.seen=true;save();help()}},
- leave(){if(G.kind==='practice')return DO.home();if(G.kind==='trick')return DO.goto('challenges');if(G.phase==='over'||G.phase==='done')return;dialog(`<h2>Leave this match?</h2><p>${G.kind==='gold'?'Your golden shot will still be here.':net()?'It counts as a loss, and the other player wins.':G.kind==='cup'?'You will be knocked out of the cup.':G.fee?'You lose your '+fmt(G.fee)+' coin entry.':'The match will not be saved.'}</p><button class="go" data-do="close">Keep playing</button><button class="alt" data-do="quit">Leave</button>`)},
+ leave(){if(G.kind==='practice'){const t=endTry();DO.home();if(t)show('shop');return}if(G.kind==='trick')return DO.goto('challenges');if(G.phase==='over'||G.phase==='done')return;dialog(`<h2>Leave this match?</h2><p>${G.kind==='gold'?'Your golden shot will still be here.':net()?'It counts as a loss, and the other player wins.':G.kind==='cup'?'You will be knocked out of the cup.':G.fee?'You lose your '+fmt(G.fee)+' coin entry.':'The match will not be saved.'}</p><button class="go" data-do="close">Keep playing</button><button class="alt" data-do="quit">Leave</button>`)},
  quit(){if(scored()&&G.over<0){G.over=1-teamOf();record(false,true);S.live=null;if(G.kind==='cup')cupResult(false);save()}const c=G.kind==='cup'?'challenges':net()?'online':'play';DO.home();if(c!=='play')show(c)},
  home(){const o=net();shut();RP=null;saveMatch(null);S.live=null;endRoom();G=null;demo();show(o?'online':'play');cloth()},
  again(){shut();const g=G,A=ARENA[g.arena];if(g.kind!=='local'&&S.coins<A.fee&&g.arena>0)return DO.home();start(g.kind,g.mode,g.arena)},
@@ -355,7 +357,7 @@ const DO={
  async copy(a){const t=a==='backup'?backup():a,b=document.querySelector(`[data-do=copy][data-a="${a}"]`),o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch{dialog(`<h2>Copy this</h2><textarea readonly>${esc(t)}</textarea><button class="go" data-do="close">Done</button>`);$('dlgb').querySelector('textarea').select()}setTimeout(()=>{if(b.isConnected)b.textContent=o},1600)},
  restore(){if(restore($('back').value)){show('profile');cloth();dialog(`<h2>Welcome back, ${esc(S.name)}</h2><p>Level ${S.lvl}, with ${S.hist.length} saved matches.</p><button class="go" data-do="close">Continue</button>`)}else dialog('<h2>That code did not work</h2><p>Copy the whole code, starting with RC2, and try again. Nothing was changed.</p><button class="go" data-do="close">Okay</button>')}
 };
-Object.assign(DO,shopActs({show,dialog,shut,toast,save,snd,tab:()=>tab,busy:inMatch}),social({show,dialog,shut,toast,save,redraw,busy(t){busy=t;show('online')},joined(){show('online');toast('Welcome! Your first five ranked matches set your rank',3200)}}));
+Object.assign(DO,shopActs({show,dialog,shut,toast,save,snd,tab:()=>tab,busy:inMatch,practice:()=>start('practice','free',S.menu.arena)}),social({show,dialog,shut,toast,save,redraw,busy(t){busy=t;show('online')},joined(){show('online');toast('Welcome! Your first five ranked matches set your rank',3200)}}));
 function toastCard(s,m){if(s.id&&srv.url)return DO.player(s.id);toast(`${s.name}:  ${s.w} won of ${s.pl}, ${s.acc}% accuracy.${m.length?` You are ${m.filter(h=>h.w).length} - ${m.filter(h=>!h.w).length} against them.`:' First time you have met.'}`,3600)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do]?.(b.dataset.a,b.dataset.t)});
 document.addEventListener('input',e=>{const i=e.target.id;
@@ -465,7 +467,7 @@ function draw(){
  for(const f of pulses){const[x,y]=w(...f.p),u=f.t/.6;c.globalAlpha=(1-u)*.8;c.beginPath();c.arc(x,y,PR+4+u*26,0,7);c.lineWidth=5*(1-u)+1;c.strokeStyle=f.c;c.stroke();c.globalAlpha=1}
  if(S.fx)paintTrail(c,RP?RP.tr:cur().tr,streak,w);
  // pucks have height in the 3D view: a dark side, then the face
- const side=(b,st)=>b.k==='s'?sdef(st).c[1]:b.k==='g'?GOLD[2]:P[b.k][2],solid=(b,x,y,st)=>{const r=rad(b);if(up){c.fillStyle=side(b,st);c.beginPath();c.arc(x,y,r,0,Math.PI);c.arc(x,y-up,r,Math.PI,0);c.fill();c.fillStyle='#0003';c.fill()}if(b.k==='s'&&!calm&&!lite&&sdef(st).r===4)aura(c,sdef(st),x,y-up,r);im(img(b,st),x,y-up,r);if(dk&&b.k==='b'){c.beginPath();c.arc(x,y-up,r-.6,0,7);c.lineWidth=1.4;c.strokeStyle='#ffffff90';c.stroke()}};
+ const side=(b,st)=>b.k==='s'?sdef(st).c[1]:b.k==='g'?GOLD[2]:P[b.k][2],solid=(b,x,y,st)=>{const r=rad(b);if(up){c.fillStyle=side(b,st);c.beginPath();c.arc(x,y,r,0,Math.PI);c.arc(x,y-up,r,Math.PI,0);c.fill();c.fillStyle='#0003';c.fill()}if(b.k==='s'&&!calm&&!lite&&sdef(st).r>=4)aura(c,sdef(st),x,y-up,r);im(img(b,st),x,y-up,r);if(dk&&b.k==='b'){c.beginPath();c.arc(x,y-up,r-.6,0,7);c.lineWidth=1.4;c.strokeStyle='#ffffff90';c.stroke()}};
  for(const b of[...bodies].sort((a,b)=>w(a.x,a.y)[1]-w(b.x,b.y)[1])){const[x,y]=w(b.x,b.y);solid(b,x,y,sst)}
  for(const f of rings){const[x,y]=w(f.x,f.y),u=f.t/.35;c.globalAlpha=(1-u)*f.s;c.beginPath();c.arc(x,y-up,8+u*46*f.s,0,7);c.lineWidth=4*(1-u)+.5;c.strokeStyle='#fff';c.stroke();c.globalAlpha=1}
  if(!RP&&G.phase==='aim'){
@@ -502,6 +504,6 @@ else{demo();show('play');cloth()}
 if(!S.live?.code)lostLive();
 connect().then(async up=>{addEventListener('hashchange',invite);
  if(S.live){if(!up)lostLive();else try{const l=S.live;room(await sit(l.code),l.k==='quick',l.m,{tok:l.tok,back:1})}catch{lostLive()}}else invite();
- bar();if(isSocial(tab)&&!inMatch())show(tab,1);if(tab==='leaders')loadBoard()});
+ bar();if(isSocial(tab)&&!inMatch())show(tab,1);if(tab==='leaders')loadBoard();if(!inMatch())DO.paidback()});
 bar();requestAnimationFrame(frame);document.fonts?.ready.then(()=>{if(tab==='rewards')show('rewards')});
 if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.game={cam,get G(){return G},get N(){return N},get me(){return me},get S(){return S},H,DO,fire,think,save,srv};
