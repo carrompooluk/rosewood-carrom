@@ -1,9 +1,9 @@
 {
   "name": "rosewood-carrom",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "A carrom game for the web browser, with online play",
-  "scripts": { "test": "node --test", "start": "wrangler dev", "test:server": "node server/check.mjs" },
+  "scripts": { "test": "node --test", "start": "wrangler dev", "test:server": "node server/check.mjs", "test:pay": "node server/paycheck.mjs" },
   "devDependencies": { "wrangler": "4.177.0" }
 }

@@ -1,5 +1,5 @@
 // Settings you may want to change later.
-export const VERSION='0.6.0';
+export const VERSION='0.7.0';
 
 // The game server. Leave this empty when the game and its server share one address, as they do on Cloudflare.
 // Fill it in only to let a copy of the game somewhere else use the server, like 'https://rosewood-carrom.example.workers.dev'

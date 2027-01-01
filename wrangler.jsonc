@@ -13,6 +13,6 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Table"] }],
   // Other addresses allowed to use this server
-  "vars": { "ORIGINS": "https://carrompooluk.github.io" },
+  "vars": { "ORIGINS": "https://carrompooluk.github.io", "SITE": "", "CONTACT": "" },
   "observability": { "enabled": true }
 }
