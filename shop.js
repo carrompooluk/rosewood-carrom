@@ -6,6 +6,7 @@ import{strImg,puckImg,boardImg,FR,MG,TOT}from'./art.js';
 import{shed,move,paintFx,paintTrail,pot,aura}from'./effects.js';
 import{SR,R,POCK}from'./engine.js';
 import{fmt,day,stats,sdef}from'./progress.js';
+import{premiumPage,premiumActs}from'./premium.js';
 
 export const KIND={st:{n:'Striker',all:STR},bd:{n:'Board',all:BOARDS,on:'board'},pk:{n:'Puck set',all:PUCK,on:'puck'},tr:{n:'Striker trail',all:TRAILS,on:'trail'},pe:{n:'Pot effect',all:POTS,on:'pot'},aw:{n:'Character',all:WEAR}};
 export const find=(ty,id)=>KIND[ty]?.all.find(x=>x.id===id);
@@ -23,33 +24,35 @@ export const canClaim=()=>Object.keys(KIND).some(ty=>KIND[ty].all.some(x=>x.how&
 export function art(ty,x,z){
  if(ty==='aw')return`<div class="avx" style="width:${z}px;height:${z}px">${avatar(encode({...decode(codeOf(S.av)),[x.p]:x.i}))}</div>`;
  if(ty==='tr'||ty==='pe')return`<canvas class="stagec" data-an="${ty}:${x.id}" data-z="${z}"></canvas>`;
- if(ty==='st'&&x.r===4)return`<canvas data-an="st:${x.id}" data-z="${z}"></canvas>`;
+ if(ty==='st'&&x.r>=4)return`<canvas data-an="st:${x.id}" data-z="${z}"></canvas>`;
  return`<canvas data-${ty}="${x.id}" data-z="${z}"></canvas>`}
 const chip=x=>`<span class="rar">${RAR[rar(x)]}</span>`;
 function action(ty,x,big){const a=`data-t="${ty}" data-a="${x.id}"`;
  if(has(ty,x.id)){const on=wearing(ty,x);return`<button class="${on?'alt':'go'}" data-do="use" ${a} ${on?'disabled':''}>${on?'In use':ty==='aw'?'Wear':'Use'}</button>`}
  if(x.how){const[v,m]=goal(x);return v>=m?`<button class="go" data-do="claim" ${a}>Claim it</button>`:`<div class="goal"><span class="bar"><i style="width:${v/m*100}%"></i></span><span class="mini">${x.how[0]}: ${fmt(v)} of ${fmt(m)}</span></div>`}
+ if(x.buy)return`<button class="alt" data-do="pack" data-a="${x.buy}">See the set</button>`;
  const p=priceOf(ty,x),b=base(ty,x),low=S.coins<p;return`<button class="${low?'alt':'go'}" data-do="buy" ${a} ${low?'disabled':''}><span class="coin"></span> ${p<b?`<s>${fmt(b)}</s> `:''}${fmt(p)}</button>${low&&big?`<span class="mini">${fmt(p-S.coins)} more coins needed</span>`:''}`}
 const tile=(ty,x,z=132)=>`<div class="card item${wearing(ty,x)&&has(ty,x.id)?' on':''}${rar(x)===4?' myth':''}" style="--rc:${RCOL[rar(x)]}"><button class="pic" data-do="peek" data-t="${ty}" data-a="${x.id}" aria-label="Look at ${x.n}">${art(ty,x,z)}</button><div class="row"><h3>${x.n}</h3>${chip(x)}</div>${action(ty,x)}</div>`;
-const order=(ty,L)=>[...L].sort((a,b)=>rar(a)-rar(b)||(base(ty,a)||1e9)-(base(ty,b)||1e9));
+const order=(ty,L)=>L.filter(x=>!x.buy||has(ty,x.id)).sort((a,b)=>rar(a)-rar(b)||(base(ty,a)||1e9)-(base(ty,b)||1e9));
 const shelf=(ty,z)=>`<div class="grid shelf">${order(ty,KIND[ty].all).map(x=>tile(ty,x,z)).join('')}</div>`;
 
 /* ---------- Pages ---------- */
 let V='top';
-const TABS=[['top','Showcase'],['bd','Boards'],['pk','Pucks'],['tr','Trails'],['pe','Pot effects'],['aw','Character']];
+const TABS=[['top','Showcase'],['vip','Premium'],['bd','Boards'],['pk','Pucks'],['tr','Trails'],['pe','Pot effects'],['aw','Character']];
 export function shopPage(){
- const all=Object.keys(KIND).flatMap(ty=>KIND[ty].all.map(x=>[ty,x])),mine=all.filter(([t,x])=>has(t,x.id)).length;
- const head=`<div class="head row"><div><h2>Shop</h2><p>Everything is bought with coins you win. There is no real money in this game.</p></div><div class="coll"><b>${mine} of ${all.length}</b><span class="mini">collected</span></div></div><div class="filters"><div class="seg" role="group">${TABS.map(([i,n])=>`<button data-do="shelf" data-a="${i}" aria-pressed="${V===i}">${n}</button>`).join('')}<button data-do="tab" data-a="strikers">Strikers</button></div></div>`;
+ const all=Object.keys(KIND).flatMap(ty=>KIND[ty].all.filter(x=>!x.buy).map(x=>[ty,x])),mine=all.filter(([t,x])=>has(t,x.id)).length;
+ const head=`<div class="head row"><div><h2>Shop</h2><p>${V==='vip'?'Special sets, sold for real money. They change how things look, never how you play.':'Everything here is bought with coins you win. Only the sets under Premium cost real money.'}</p></div><div class="coll"><b>${mine} of ${all.length}</b><span class="mini">collected</span></div></div><div class="filters"><div class="seg" role="group">${TABS.map(([i,n])=>`<button data-do="shelf" data-a="${i}" aria-pressed="${V===i}">${n}</button>`).join('')}<button data-do="tab" data-a="strikers">Strikers</button></div></div>`;
+ if(V==='vip')return head+premiumPage();
  if(V!=='top')return head+(V==='aw'?'<p class="mini" style="margin-bottom:12px">Other players see these online and on the leaderboards. The pictures show them on your own character.</p>':'')+shelf(V,V==='bd'?190:V==='aw'?120:150);
  const M=all.filter(([,x])=>rar(x)===4&&!x.how),n=Math.floor(Date.now()/864e5),[ty,x]=M[n%M.length],how=all.filter(([,x])=>x.how);
  return head+`<div class="card hero myth" style="--rc:${RCOL[4]}"><button class="pic" data-do="peek" data-t="${ty}" data-a="${x.id}" aria-label="Look at ${x.n}">${art(ty,x,ty==='bd'?300:250)}</button><div><span class="rar">${RAR[4]} ${KIND[ty].n.toLowerCase()}</span><h2>${x.n}</h2><p>${ty==='st'?'The rarest strikers glow as they wait and as they fly. You can also find one in a Royal or Gold chest.':ty==='bd'||ty==='pk'?'One of the rarest things in the game. It changes how every match looks to you.':'One of the rarest things in the game, and everyone you play online sees it.'}</p>${action(ty,x,1)}</div></div>
  <div class="row sub"><h3>Today's offers</h3><span class="mini">A quarter off until midnight</span></div><div class="grid shelf">${deals().map(([t,x])=>tile(t,x,150)).join('')}</div>
  <div class="row sub"><h3>Trophies</h3><span class="mini">Coins cannot buy these. Win them.</span></div><div class="grid shelf">${how.map(([t,x])=>tile(t,x,150)).join('')}</div>
  <div class="row sub"><h3>Every Mythic</h3><span class="mini">The rarest of everything</span></div><div class="grid shelf">${M.map(([t,x])=>tile(t,x,150)).join('')}</div>`}
-export function strikersPage(){const n=STR.filter(s=>S.own[s.id]).length;
- return`<div class="head row"><div><h2>Strikers</h2><p>Force hits harder, aim shows a longer guide line, time gives you longer to shoot. Online, every striker plays the same.</p></div><div class="coll"><b>${n} of ${STR.length}</b><span class="mini">collected</span></div></div><div class="grid">${order('st',STR).map(s=>{const o=S.own[s.id],q=stats(s.id),l=o?.l||0,max=l>=4;
+export function strikersPage(){const n=STR.filter(s=>!s.buy&&S.own[s.id]).length;
+ return`<div class="head row"><div><h2>Strikers</h2><p>Force hits harder, aim shows a longer guide line, time gives you longer to shoot. Online, every striker plays the same.</p></div><div class="coll"><b>${n} of ${STR.filter(s=>!s.buy).length}</b><span class="mini">collected</span></div></div><div class="grid">${order('st',STR).map(s=>{const o=S.own[s.id],q=stats(s.id),l=o?.l||0,max=l>=4||s.buy;
   return`<div class="card item${S.st===s.id?' on':''}${s.r===4?' myth':''}${o?'':' unowned'}" style="--rc:${RCOL[s.r]}"><button class="pic" data-do="peek" data-t="st" data-a="${s.id}" aria-label="Look at ${s.n}">${art('st',s,132)}</button><div class="row"><h3>${s.n}</h3>${chip(s)}</div>${[['Force',q.f],['Aim',q.a],['Time',q.t]].map(([n,v])=>`<div class="stat">${n}<span class="bar"><i style="width:${Math.min(100,v*9.5)}%"></i></span><b>${Math.round(v*10)}</b></div>`).join('')}
-  ${o?`<div class="row">${action('st',s)}${max?'<span class="mini">Fully upgraded</span>':`<button class="alt" data-do="up" data-a="${s.id}" ${o.c<NEED[l]||S.coins<COST[l]?'disabled':''}>Upgrade, ${fmt(COST[l])}</button>`}</div>${max?'':`<span class="mini">Level ${l+1}, ${o.c} of ${NEED[l]} cards for the next</span>`}`:`${action('st',s)}<span class="mini">Or find it in a chest</span>`}</div>`}).join('')}</div>`}
+  ${o?`<div class="row">${action('st',s)}${max?`<span class="mini">${s.buy?'Matches your best striker':'Fully upgraded'}</span>`:`<button class="alt" data-do="up" data-a="${s.id}" ${o.c<NEED[l]||S.coins<COST[l]?'disabled':''}>Upgrade, ${fmt(COST[l])}</button>`}</div>${max?'':`<span class="mini">Level ${l+1}, ${o.c} of ${NEED[l]} cards for the next</span>`}`:`${action('st',s)}<span class="mini">Or find it in a chest</span>`}</div>`}).join('')}</div>`}
 
 /* ---------- Moving previews ---------- */
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,demo=new WeakMap();let going=false,last=0;
@@ -80,6 +83,6 @@ export function shopActs(h){const{show,dialog,shut,toast,save,snd,tab}=h,again=(
  use(a,ty){const x=find(ty,a);if(!x||!has(ty,a))return;put(ty,x);save();snd('good');shut();again();toast(`${x.n} is on`)},
  peek(a,ty){const x=find(ty,a);if(!x)return;const z=Math.min(ty==='bd'?430:260,innerWidth-110,innerHeight-330);dialog(`<div class="peek${rar(x)===4?' myth':''}" style="--rc:${RCOL[rar(x)]}">${art(ty,x,z)}</div><div class="row"><div><h2>${x.n}</h2><span class="rar">${RAR[rar(x)]} ${KIND[ty].n.toLowerCase()}</span></div></div>${action(ty,x,1)}<button class="alt" data-do="close">Close</button>`,1);
   if(ty==='bd'){const c=document.querySelector('#dlg canvas[data-bd]');if(c)pucks(c,z,x)}}
- };return ACT}
+ };return{...ACT,...premiumActs({...h,shelf:ACT.shelf,wear:x=>x&&put('aw',x)})}}
 // A few pucks on the board in the close-up, so you can see how they stand out on it
 function pucks(c,z,b){const g=c.getContext('2d'),P=PUCK.find(p=>p.id===S.puck),k=z/TOT,d=Math.min(devicePixelRatio||1,2);for(const[q,x,y]of[['q',370,370],['w',370,336],['b',400,353],['w',400,387],['b',370,404],['w',341,387],['b',341,353],['b',215,250],['w',560,470],['b',470,590],['w',160,430]]){const X=(x+MG+FR)*k,Y=(y+MG+FR)*k,r=R*k;g.beginPath();g.arc(X+1,Y+1.5,r,0,7);g.fillStyle='#0005';g.fill();g.drawImage(puckImg(P[q],r*d*1.5,P.s,q),X-r,Y-r,r*2,r*2);if(b.dk&&q==='b'){g.beginPath();g.arc(X,Y,r,0,7);g.lineWidth=1.2;g.strokeStyle='#ffffff90';g.stroke()}}}
